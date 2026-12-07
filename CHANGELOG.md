@@ -1,5 +1,16 @@
 # 更新日志 / Changelog
 
+## 0.3.3（2026-12-07）
+
+> 适配 DSH **0.2.3-alpha.4** 的声明清理：客户端 inject 列表移除安装中已不存在的 `@deepseek-ai/dsh-client-runtime`。
+
+### 兼容
+- **移除失效的客户端 inject 边**：`dsh.client.inject` 里的 `@deepseek-ai/dsh-client-runtime` 在当前安装中已无对应包。`dsh-client-modules` 的 `arriveGraphRow` 对未知包名直接跳过，因此该条目不是运行故障，只是陈旧声明；删除后注入顺序由其余真实包决定。
+- **复核（无改动）**：宿主半与客户端半均未使用该包；0.2.3-alpha.4 的槽位目录（144 条）仍包含本插件注册的 `settings.section`、`conversation.session.header.actions`、`sidebar.workspaces.session.row.action`、`sidebar.workspaces.session.menu.item`、`shell.overlay` 五条槽位。
+
+### 测试
+- 契约测试全部通过，无失败。
+
 ## 0.3.2（2026-11-24）
 
 > 对照 DSH **0.2.3-alpha.2** 逐项核对接口后的兼容性小版本：唯一代码改动是命名路由显式声明匿名准入，其余链路复核后无需改动。
