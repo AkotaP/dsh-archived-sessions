@@ -214,6 +214,7 @@ test("the delete dialog counts deletable items and greys out empty options", asy
   assert.deepEqual(rows.map((row) => row.props["data-count"]), ["0", "0"]);
   assert.equal(rows.every((row) => hasClass(row, "aRchv_deleteOptionOff")), true, "nothing to delete greys the option out");
   assert.equal(rows.every((row) => optionInput(row).props.disabled === true), true, "and disables its toggle");
+  assert.deepEqual(rows.map((row) => optionInput(row).props.checked), [true, false], "empty options show the same defaults as available ones");
   assert.equal(rows.every((row) => row.props.children[0].props.title === "optionEmpty"), true, "with the reason on hover");
 });
 
@@ -271,31 +272,33 @@ test("sub-conversations default to selected, and only an unchecked option warns 
   assert.ok(textOf([rows[0]]).includes("deleteWarnSubagents"), "the warning carries an explanatory hint");
 });
 
-test("a greyed-out option still shows the last choice (even with remember off)", async () => {
-  const byId = { s1: { title: "Parent" }, k1: { title: "Kid", origin: "subagent", parentId: "s1" } };
-  const details = { cwd: "E:/ws", files: [{ path: "E:/ws/out/report.md" }] };
-  const dialog = await openDeleteDialog({ byId, details, config: { rememberDeleteOptions: false } });
-  let elements = dialog.render();
-  optionInput(optionRows(elements)[0]).props.onChange({ target: { checked: true } });
-  elements = dialog.render();
-  optionInput(optionRows(elements)[1]).props.onChange({ target: { checked: true } });
-  elements = dialog.render();
-  openModal(elements).props.footer.props.children[0].props.onClick(); // cancel
-  assert.deepEqual(dialog.render(), []);
+for (const rememberDeleteOptions of [false, true]) {
+  test(`disabled delete options follow this dialog’s preselection (remember: ${rememberDeleteOptions})`, async () => {
+    const byId = { s1: { title: "Parent" }, k1: { title: "Kid", origin: "subagent", parentId: "s1" } };
+    const details = { cwd: "E:/ws", files: [{ path: "E:/ws/out/report.md" }] };
+    const dialog = await openDeleteDialog({ byId, details, config: { rememberDeleteOptions } });
+    let elements = dialog.render();
+    optionInput(optionRows(elements)[0]).props.onChange({ target: { checked: false } });
+    elements = dialog.render();
+    optionInput(optionRows(elements)[1]).props.onChange({ target: { checked: true } });
+    elements = dialog.render();
+    openModal(elements).props.footer.props.children[0].props.onClick(); // cancel
+    assert.deepEqual(dialog.render(), []);
 
-  delete byId.k1; // the next dialog has nothing to delete at all
-  details.files.length = 0;
-  dialog.openRequest();
-  dialog.render();
-  await new Promise((resolve) => setTimeout(resolve, 30));
-  elements = dialog.render();
-  const rows = optionRows(elements);
-  assert.deepEqual(rows.map((row) => row.props["data-count"]), ["0", "0"]);
-  assert.equal(hasClass(rows[0], "aRchv_deleteOptionOff"), true, "nothing to delete greys the option out");
-  assert.equal(optionInput(rows[0]).props.disabled, true, "and disables its toggle");
-  assert.equal(optionInput(rows[0]).props.checked, true, "the last sub-conversation choice survives the grey-out");
-  assert.equal(optionInput(rows[1]).props.checked, true, "the last file choice survives the grey-out too, so both dialogs agree");
-});
+    delete byId.k1; // the next dialog has nothing to delete at all
+    details.files.length = 0;
+    dialog.openRequest();
+    dialog.render();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    elements = dialog.render();
+    const rows = optionRows(elements);
+    assert.deepEqual(rows.map((row) => row.props["data-count"]), ["0", "0"]);
+    assert.ok(rows.every((row) => optionInput(row).props.disabled));
+    const expected = rememberDeleteOptions ? [false, true] : [true, false];
+    assert.deepEqual(rows.map((row) => optionInput(row).props.checked), expected);
+    assert.deepEqual(rows.map((row) => hasClass(row, "aRchv_deleteOptionOn")), expected);
+  });
+}
 
 test("the dialog reads every session's details concurrently", async () => {
   let inFlight = 0;
