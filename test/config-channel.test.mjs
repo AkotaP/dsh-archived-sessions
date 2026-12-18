@@ -210,4 +210,10 @@ test("the manifest keeps the dependency and client declarations the channel need
   assert.ok(pkg.engines?.dsh, "engines.dsh gates the core version");
   assert.deepEqual(pkg.peerDependencies, { "@deepseek-ai/cordis": "^4.0.1" }, "only the framework is a peer; everything else is composed by the Host");
   assert.equal(pkg.dependencies["@deepseek-ai/schemastery"] !== undefined, true, "host-side imports must be real dependencies");
+  assert.equal(pkg.icon, "./icon.svg", "the plugin declares its own icon");
+  assert.equal(pkg.exports["./icon"], "./icon.svg");
+  assert.ok(pkg.files.includes("icon.svg"), "the icon ships with the package");
+  const icon = readRepo("icon.svg");
+  assert.ok(icon.includes("<svg") && icon.includes('viewBox="0 0 36 36"'), "the icon is a 36x36 SVG");
+  assert.ok(!/<script|<style|<image|<text|foreignObject/i.test(icon), "the icon is self-contained geometry without scripts or text");
 });

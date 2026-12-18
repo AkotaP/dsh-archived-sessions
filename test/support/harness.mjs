@@ -196,7 +196,7 @@ export function makeClientContext({ form, declared = true, guarded = false, inje
     locale: { register: () => {}, bind: () => (key) => key },
     effect: (fn) => { fn(); return () => {}; },
     get: (name) => services === undefined ? undefined : services[name],
-    sessions: sessions ?? {},
+    sessions: sessions ?? { refresh: async () => {} },
     workspaces: workspaces ?? {},
     slots: {
       inject: (_name, callback) => callback(),

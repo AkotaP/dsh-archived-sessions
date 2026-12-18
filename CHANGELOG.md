@@ -1,5 +1,28 @@
 # 更新日志 / Changelog
 
+## 0.4.0（2026-12-18）
+
+> 兼容基线提升到 DSH **0.3.0-rc.1+**，清理旧版本兼容层，并带来文件/文件夹列表的一批交互增强、插件图标与一项真机可见的删除修复。
+
+### 兼容性（Breaking）
+- **最低 DSH 版本提升为 0.3.0-rc.1**（`engines.dsh` 改为 `>=0.3.0-rc.1`，已在 0.3.0-rc.4 运行版上核对）。移除 0.1.x/0.2.x 的旧兼容分支：客户端旧图标名映射与 `primitive()` 兜底、`sessions.current` 回退、`workspaces.refresh()`、旧宿主缺少 `details-batch` 时的逐条回退、旧宿主无 `react-dom` 的行内门户回退；宿主端旧裸 header 归一、`live.events`、`artifactInfo`、`persistence.locate` / `persistence.remove` 回退、手动模拟 `unarchiveSession` 的旧路径以及旧 SessionStore 形态判断。
+
+### 新特性
+- **文件 / 文件夹右键菜单**：详情面板、批量删除与单会话删除弹窗里的文件、文件夹行支持右键「打开所在目录」「复制完整路径」。文件会打开所在目录并选中该文件；复制的是完整绝对路径（不受省略显示影响）。宿主新增 `open-path` 接口：只接受真实存在的绝对路径、仅本机回环访问、路径只作为 spawn 参数传递，不经过 shell、不执行文件。
+- **路径显示优化**：勾选「显示路径」后，文件夹行显示完整绝对路径并做中间省略（如 `C:\Users\Administrator\…\outputs\reports`），单行不折行、数量 `（N）` 固定在最右侧；文件行显示相对会话 cwd / 工作区根的相对路径（根外文件退回文件名）；完整绝对路径保留在悬停提示与右键菜单中。
+- **插件图标**：新增蓝色系 `icon.svg`（蓝色渐变文件夹 + 白色聊天气泡），与默认/邻近插件的蓝色调一致，在插件管理器与设置页中展示。
+
+### 交互改进
+- **删除确认弹窗的文件树**：点击文件夹行切换展开/收起（复选框仍单独负责勾选）；左键按住滑动多选改为「锚点区间」模型——从起点滑到哪，选中区间就延伸到哪，快滑跳过的中间行自动补齐，往回拖时刚经过的行（包括最后一项）立即恢复原状，再往前拉重新选中；支持从复选框上直接起拖、拖回原处松手不二次切换。
+- **删除确认弹窗「子对话」「文件」**：展开/收起按钮的点击区域从三角扩大到三角及右侧整块空白；三角旋转改在内部图标上，位置不变。
+- **会话管理主列表**：拖选同步为可逆锚点区间模型（回拖撤销、折返重选、快滑补齐），与三处文件列表手感一致。
+
+### 修复
+- **修复：Windows 8.3 短路径工作区下删除产出文件被静默跳过**：删除会话时 `filePaths` 用 `resolve()`（保留 `ADMINI~1` 短名）与 `realpath(工作区根)`（长名）做前缀比较，文件被误判为工作区外而跳过，接口却仍返回 200。现在删除、文件校验与父目录清理统一经规范路径（`realpath`，失败回退 `resolve`）比较，短路径 / 符号链接别名都能正确匹配；同时防止别名指向工作区外的越界删除，工作区根与会话 cwd 仍绝不递归删除。
+
+### 测试
+- 离线契约测试全部通过（`node --test` 报告 64 条）：新增路径中间省略 / 相对路径 / 右键菜单、`open-path` 校验、文件夹点击展开与可逆锚点区间拖选（文件列表 + 会话主列表）、图标清单声明、展开热区断言，以及 8.3 短路径下的文件删除与工作区根保护。
+
 ## 0.3.4（2026-12-12）
 
 ### 修复
@@ -136,6 +159,30 @@
 
 ---
 
+## 0.4.0 (2026-12-18)
+
+> Raises the minimum DSH version to **0.3.0-rc.1+**, removes the legacy compatibility layer, and adds file/folder list interactions, a plugin icon, and a real-world deletion fix.
+
+### Compatibility (breaking)
+- **Minimum DSH version is now 0.3.0-rc.1** (`engines.dsh: ">=0.3.0-rc.1"`, verified on the 0.3.0-rc.4 runtime). Removed legacy 0.1.x/0.2.x branches: client old icon-name mapping and the `primitive()` fallback, `sessions.current` fallback, `workspaces.refresh()`, per-session fallback when the host lacks `details-batch`, inline portal fallback without `react-dom`; host bare-header normalization, `live.events`, `artifactInfo`, `persistence.locate` / `persistence.remove` fallbacks, manual `unarchiveSession` emulation, and old SessionStore shape checks.
+
+### Features
+- **File / folder context menu**: file and folder rows in the detail panel, batch delete dialog and single-session delete dialog now offer "Open containing folder" and "Copy full path". Opening a file's location opens its parent folder and selects the file; copying uses the complete absolute path, not the elided label. New host endpoint `open-path`: existing absolute paths only, loopback-only, passed to the file manager as spawn arguments (never through a shell, never executed).
+- **Path display**: with "Show paths" on, folder rows show the full absolute path with a middle ellipsis (e.g. `C:\Users\Administrator\…\outputs\reports`), single-line without wrapping, with the count `(N)` fixed at the far right; file rows show paths relative to the session cwd / workspace root (files outside the root fall back to the file name). The complete absolute path stays available on hover and in the context menu.
+- **Plugin icon**: new blue `icon.svg` (blue gradient folder + white chat bubble) matching the default/neighbouring plugin palette, shown in Plugin Manager and Settings.
+
+### Interactions
+- **Delete-dialog file tree**: clicking a folder row expands/collapses it (its checkbox still independently toggles the whole folder); press-and-drag multi-select now uses an anchor-range model — the selection is the span between the origin row and the pointer, rows skipped by fast movement are filled in automatically, dragging back restores the rows passed (including the last one) immediately, dragging forward again re-selects them. Dragging can start on a checkbox, and releasing back on the origin does not toggle it twice.
+- **"Sub-conversations" / "Files" option rows**: the expand/collapse hit area now covers the triangle and the blank space to its right; the rotation applies to the inner arrow so it stays in place.
+- **Session manager main list**: drag selection uses the same reversible anchor-range model (drag back to undo, move forward to redo, skipped rows filled in).
+
+### Fixes
+- **Fix: produced-file deletion silently skipped on Windows 8.3 short-path workspaces**: deleting a session compared `resolve()`d `filePaths` (keeping the short `ADMINI~1` name) against `realpath(workspace root)` (long `Administrator` name), so files were treated as outside the workspace and skipped while the API still returned 200. Deletion, file validation and parent-directory cleanup now all compare canonical paths (`realpath`, falling back to `resolve`), matching short names and symlink aliases correctly; aliases pointing outside the workspace are rejected, and workspace roots / session cwds are still never removed recursively.
+
+### Tests
+- Offline contract suites all pass (`node --test` reports 64): new coverage for middle-ellipsis / relative paths / context menus, `open-path` validation, folder-row click expansion and reversible anchor-range drag selection (file lists + session manager list), icon manifest declarations, detail-toggle hit area, and produced-file deletion plus workspace-root protection under 8.3 short paths.
+
+---
 # 历史版本（中文）
 
 #### 0.2.0

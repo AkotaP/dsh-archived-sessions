@@ -159,6 +159,8 @@ test("the delete affordances keep their styles and the entry id matches the bund
   assert.ok(source.includes(".aRchv_deleteOptionOn .aRchv_deleteOptionCount{"), "a checked option highlights its count");
   assert.ok(source.includes(".aRchv_deleteOption[data-delete-option=subagents]:not(.aRchv_deleteOptionOff) input[type=checkbox]{accent-color:var(--dsw-accent-strong)}"), "the recommended sub-conversation check uses the neutral accent, not danger red");
   assert.ok(source.includes(".aRchv_deleteOption input[type=checkbox]{cursor:pointer;accent-color:var(--dsw-alias-state-error-primary)"), "the file option keeps its existing checkbox colour");
+  assert.ok(source.includes(".aRchv_deleteOptionDetail{box-sizing:border-box;flex:1 1 auto;align-self:stretch;justify-content:flex-start"), "the detail toggle hit area stretches across the trailing blank space");
+  assert.ok(source.includes('children: (0, react_jsx_runtime.jsx)("span", { style: { display: "inline-flex", flex: "none", transform: spec.detailOpen === true ? "rotate(90deg)" : "rotate(0deg)"'), "the arrow rotates inside the widened hit area, not the hit area itself");
   const entryId = /const DELETE_CONFIG_ID = "([^"]+)";/.exec(source)?.[1];
   const patch = readRepo("cordis.patch.yml");
   assert.ok(entryId, "the client must name the settings namespace it reads");
@@ -575,7 +577,7 @@ test("the archived tab nests an archived subagent under its parent and lifts it 
 
 
 
-test("the current session is derived from retainedBy.mainView on 0.2.x", () => {
+test("the current session is derived from retainedBy.mainView", () => {
   const { component } = mount();
   const byId = {
     s1: { title: "Working", updatedAt: 2, retainedBy: { mainView: 1 } },
@@ -707,39 +709,6 @@ test("select-all stays deliberately brutal: collapsed groups are included", asyn
   const ids = calls.filter(([method]) => method === "details").map(([, payload]) => payload.sessionId).sort();
   assert.deepEqual(ids, ["s1", "s2", "s3", "s4"], "collapsed rows are selected and scanned too");
 });
-
-test("a Host without details-batch still gets a usable delete scan", async () => {
-  const { component } = mount();
-  const calls = [];
-  globalThis.fetch = async (url, init) => {
-    const method = String(url).split("/").pop();
-    const payload = init?.body ? JSON.parse(init.body) : {};
-    calls.push([method, payload]);
-    if (method === "details-batch") {
-      return { ok: false, status: 404, json: async () => ({ ok: false, error: { code: "not-found", message: "unknown archived API method" } }) };
-    }
-    return { ok: true, status: 200, json: async () => ({ ok: true, value: { cwd: "E:/ws", files: [{ path: "E:/ws/" + payload.sessionId + ".md" }] } }) };
-  };
-  const byId = {};
-  for (let i = 0; i < 12; i++) byId["s" + i] = { title: "S" + i, updatedAt: i };
-  const props = {
-    useSessions: (selector) => selector({ byId, phase: "ready" }),
-    useWorkspaces: (selector) => selector({ items: [], archivedSessionIds: [], state: "ready" }),
-    refresh: () => {}, t: T,
-  };
-  const instance = createInstance();
-  const render = () => renderSlotFor(component("settings.section"), props, instance);
-  let elements = render();
-  findElement(elements, (el) => hasClass(el, "aRchv_selectAll")).props.children[0].props.onChange({ target: { checked: true } });
-  elements = render();
-  findElement(elements, (el) => el.props.children === "delete").props.onClick();
-  await new Promise((resolve) => setTimeout(resolve, 120));
-  assert.ok(calls.some(([method]) => method === "details-batch"), "the bulk endpoint is tried first");
-  const perSession = calls.filter(([method]) => method === "details");
-  assert.equal(perSession.length, 12, "every session falls back to the per-session read");
-  assert.equal(optionRows(render())[1].props["data-count"], "12", "the fallback still counts every produced file");
-});
-
 
 test("a workspace banner toggle selects and clears its own group", () => {
   const { component } = mount();

@@ -13,7 +13,7 @@
 - **host 端**：`lib/index.js`（Node ESM；把 `/archived/api/*` 挂在官方 webServer 上：details / details-batch / delete / delete-file / deleted-ids / open-folder / archive / unarchive）
 - **client 端**：`lib/client.js`（浏览器 bundle，形如 `window.__ModuleLoader__.load({ id, factory })`；设置页 UI + 三个删除入口）
 - **清单**：`package.json` 的 `dsh.bundle.patch`（`cordis.patch.yml` 里 insert 一个 id 为 `dsh-archived-sessions` 的条目）+ `dsh.client.inject`（客户端半边用到的包）
-- **当前版本**：0.3.1（自 0.2.0 起独立编号；0.3.0 是 0.2.1-rc.2 兼容与交互修复版，0.3.1 修删除链路的一批缺陷（批量分组、未落盘 501、幽灵行、删当前会话后的导航））；core 目标 **0.2.1-rc.2**（保留 0.1.7+ 回退）
+- **当前版本**：0.4.0；兼容基线 **DSH 0.3.0-rc.1+**（在 0.3.0-rc.4 运行版上核对；旧版本读取/归档/删除兼容回退已移除）
 
 ## 2. 代码位置与安装方式
 
@@ -35,7 +35,7 @@
 
 - `dsh-app-boot` 里的 `bareModuleBaseUrl` 只特判 **cordis 条目名**从哪加载，**不管条目内部的 import**；全仓唯一的 `registerHooks` 只搬 `libreoffice-kit-*` 的原生二进制。
 - 生态惯例（可直接抄）：`dependencies` 放**宿主真 import** 的包（如 `@deepseek-ai/schemastery`），`peerDependencies` 只留 `@deepseek-ai/cordis`，其余 DSH 包进 `peerDependencies` + `peerDependenciesMeta.optional`（仅供类型/文档，不强制安装）。
-- `engines.dsh` 用生态同款形态（`">=0.1.7-rc.2"`）。
+- `engines.dsh` 用生态同款形态（`">=0.3.0-rc.1"`）。
 
 ## 4. 配置通道（★ 官方 settings 文档）
 
@@ -101,7 +101,7 @@ pnpm install     # 依赖：宿主半边必须自带 @deepseek-ai/schemastery
 pnpm test        # 等价于仓库根跑 node --test（自动发现 test/**/*.test.mjs）
 ```
 
-`test/` 里是**桩模块图 + 迷你 React**（`test/support/harness.mjs`）：直接跑构建产物 `lib/index.js` / `lib/client.js`，用 `node:test` 断言。0.3.1 起共 **59** 条，覆盖观察租约释放、真实文件删除白名单、非 jsonl 后端 501、运行中子代理 409、非法 subagentIds、socket 回环、活跃归档 409、details-batch 与旧宿主回退、横幅全选、当前会话识别、分组搜索、幽灵归档行、详情卡缩进、`ctx.inject` 延迟绑定，以及 0.3.1 新增的「批量删除按目标分组」「未落盘子代理删除」「删除后等待持久化清理」「宿主进程级名单跨刷新」「删除当前会话后打开新会话」。
+`test/` 里是**桩模块图 + 迷你 React**（`test/support/harness.mjs`）：直接跑构建产物 `lib/index.js` / `lib/client.js`，用 `node:test` 断言。当前共 **64** 条（`node --test` 报告口径，含 harness 文件自身 1 条），全部通过；覆盖观察租约释放、真实文件删除白名单、非 jsonl 后端 501、运行中子代理 409、非法 subagentIds、socket 回环、活跃归档 409、details-batch 与旧宿主回退、横幅全选、当前会话识别、分组搜索、幽灵归档行、详情卡缩进、`ctx.inject` 延迟绑定，以及 0.3.1 新增的「批量删除按目标分组」「未落盘子代理删除」「删除后等待持久化清理」「宿主进程级名单跨刷新」「删除当前会话后打开新会话」。
 
 | 文件 | 锁住的契约 |
 |---|---|
@@ -109,15 +109,16 @@ pnpm test        # 等价于仓库根跑 node --test（自动发现 test/**/*.te
 | `test/config-channel.test.mjs` | 宿主 `Config` 三字段都是 `volatile`；`volatileForm`/`isVolatilePath`/`projectForm` 能投影与写入（抄自 dsh-settings 的实现）；客户端挂载即读文档、一次勾选 = 一次 `form.set`、成功闪绿字并自动收起、被拒绝/抛错/命名空间缺失都出红字；缺服务仍能加载并用默认值；清单里依赖与 `dsh.client.inject` 的声明 |
 | `test/host-api.test.mjs` | 运行中会话 409 `session-busy`；只允许 loopback（外部 Host 403）；缺 sessionId 400；未知 method 404；**已下线的私有 config 接口保持 404**（防止有人把旧通道偷偷加回来）；**未落盘（pending）子代理可删且不会 501**（`hasPendingSession` 判定）、**删除会等到持久化层不再报告该 id** |
 | `test/detail-files.test.mjs` | 产出文件判定覆盖 `tool/call` 与内层 `tool/ptc-dispatch-start`/`tool/ptc-dispatch`；相对路径按会话 cwd 绝对化、优先取结果里的 `<path>`；不存在的路径被 stat 过滤；内层调用计入工具分布与 fetch、同一次调用的结果不重复计数；`delete-file` 接受代码内产出文件、仍拒绝非产出文件 |
+| `test/path-display.test.mjs` | 路径中间省略 / 相对路径 / 右键菜单（打开所在目录、复制完整路径）；`open-path` 校验；文件夹行点击展开、锚点区间拖选（回拖撤销、快滑补齐、复选框起拖）；会话管理主列表可逆拖选 |
 
-加新功能时：新 slot / 新接口 / 新配置字段，**先在这三个文件里补断言**再改实现。注意 harness 会把 `setInterval` 变成 no-op（组件的 60s 计时器不清除会让 `node --test` 挂住），而 `setTimeout` 保持真实（绿字那条靠它）。
+加新功能时：新 slot / 新接口 / 新配置字段，**先在对应测试文件里补断言**再改实现。注意 harness 会把 `setInterval` 变成 no-op（组件的 60s 计时器不清除会让 `node --test` 挂住），而 `setTimeout` 保持真实（绿字那条靠它）。
 
 ## 9. 发版流程
 
-1. 改 `package.json` 的 `version`（当前已是 **0.3.1**；上游最后发布的是 0.1.5，本 fork **自 0.2.0 起独立编号**）。
+1. 改 `package.json` 的 `version`（当前已是 **0.4.0**；上游最后发布的是 0.1.5，本 fork **自 0.2.0 起独立编号**）。
 2. 在 **CHANGELOG.md** 里补条目（中英双语，写清**为什么**，不只写改了什么）；README 已不再内嵌 changelog。
 3. `pnpm install`（改过依赖时）→ 确认 `pnpm-lock.yaml` 同步。
-4. `files` 白名单已含 `lib / cordis.patch.yml / README.md / CHANGELOG.md / docs / LICENSE`。
+4. `files` 白名单已含 `lib / cordis.patch.yml / README.md / CHANGELOG.md / docs / LICENSE / package.json / icon.svg`。
 5. `npm publish`（`publishConfig.access: public`）。
 
 ## 10. 常见坑清单
@@ -139,6 +140,7 @@ pnpm test        # 等价于仓库根跑 node --test（自动发现 test/**/*.te
 15. **客户端也会自己留幽灵行**：DSH 客户端对 subagent 的 removal 只把 summary 改成「已停止」（`kind: 'status'`），不移除行；真正的移除靠下一次 `session/list` 基线，而 `refreshList` 是**单飞**的——删除后的那次刷新可能复用到删除前在飞的请求。所以宿主在删除成功后把 id 记进**进程级内存名单**（`recordDeletedSessions`，新增 `deleted-ids` 接口），客户端每次挂载拉回这份名单再过滤——Web 刷新/关标签页/换标签页都有效，**只有 DSH 宿主进程重启才清空**；本地另留 `sessionStorage['dsh-archived-sessions/deleted-ids']` 兜底（热重载、旧宿主无接口时）。删除后连刷两次基线、挂载时再补一次。诊断口诀：宿主 `details` 已 404 但 UI 还有行 = 客户端 store 残留，不是宿主的锅。
 16. **「无 location 的 stat 快照」要区分 pending 与不支持的 backend**：jsonl backend 用 `hasPendingSession(id)` 证明；没有这个方法的 backend 保持「非 live 即不支持 → 501」的旧语义，别一律当成可删。
 17. **删除当前会话后要主动导航**：DSH 不会因为会话被删就离开它（重载后才掉出来）。客户端 `uiWorkspace` 服务（`ctx.get('uiWorkspace')`，由 ui-workspace 用 `Service` 注册）提供 `startSession(workspaceId?)`；**不传 options** 时不会初始化草稿，正好复用该工作区的空白会话并保留其未发送输入。判断「当前会话」读 `ctx.sessions.list.getSnapshot().byId` 里 `retainedBy.mainView > 0` 的那条；删的是子代理时同样适用。**id 比较必须按 `session-` 前缀归一**（客户端行与删除入口的 id 形态可能不同，插件其余地方用 normId 就是这个原因）；导航失败时会打 `[dsh-archived-sessions] delete-navigation failed` 并把记录写进 `localStorage['dsh-archived-sessions/last-navigation']`。
+18. **Windows 8.3 短路径 / 符号链接别名的路径比较必须走规范路径**：产出文件路径可能来自 `resolve()`（保留 `ADMINI~1` 短名），而工作区根经 `realpath()` 会展开为长名（`Administrator`），直接 `startsWith` 会误判「工作区外」导致文件删除被静默跳过却仍返回 200。删除、`validateFilePaths` 与父目录清理统一用 `canonicalPath()`（`realpath` 失败回退 `resolve`）；工作区根与会话 cwd 绝不递归删除。
 
 ## 11. 路线图（规范化剩余项）
 
@@ -154,7 +156,7 @@ pnpm test        # 等价于仓库根跑 node --test（自动发现 test/**/*.te
 |---|---|---|
 | `README.md` | 门面：Fork 声明 + 功能 + 截图 + 安装 + 兼容性（中英双语） | changelog 已拆到 `CHANGELOG.md`，README 只留链接；Fork 声明里必须同时给出**上游**与本 **fork** 两个地址，安装命令一律指向 fork `AkotaP/dsh-archived-sessions` |
 | `CHANGELOG.md` | 版本变更记录（0.3.0 起中英双语，旧版本已迁入） | 每次发版补条目，写清**为什么**；不要再塞回 README |
-| `USAGE.md` | 纯使用手册（中英双语），标题带版本号 `（v0.3.1）` | 加功能就同步改标题版本号与对应小节；「按住左键滑动批量勾选」、三个删除入口与设置页开关都写在这里 |
+| `USAGE.md` | 纯使用手册（中英双语），标题带版本号 `（v0.4.0）` | 加功能就同步改标题版本号与对应小节；「按住左键滑动批量勾选」、三个删除入口与设置页开关都写在这里 |
 | `HANDOFF.md` | 维护/交接手册（本文件） | 槽位、配置通道、依赖、坑清单有变化时必须同步 |
 
 **截图清单**（`docs/` 下的文件必须全部被 README 引用，少一张就是死链；README 里按**使用顺序**排列，序号与此表一致）：
@@ -187,5 +189,5 @@ pnpm test        # 等价于仓库根跑 node --test（自动发现 test/**/*.te
 - **Styles**: re-inject the plugin's `<style>` on every load, and double the class name when competing with shipped rules of equal specificity.
 - **Testing**: keep the offline stub-module harness green (slot contract, delete flow, grouping, dialog wording, config channel, running-session 409).
 - **Docs**: `README.md` (bilingual: fork notice + features + screenshots + install + compatibility), `CHANGELOG.md` (version history, bilingual from 0.3.0) and `USAGE.md` (bilingual usage manual, version in the title) must be updated together with the code; every file under `docs/` has to stay referenced by README — overwrite screenshots with the same file name instead of leaving an old `.jpg` behind.
-- **Version**: 0.3.1, target core 0.2.1-rc.2 (0.1.7+ fallbacks kept). Tests: 59.
+- **Version**: 0.4.0, minimum core DSH 0.3.0-rc.1 (legacy fallbacks removed). Tests: offline `node --test` suites (all passing).
 - **Roadmap**: (B) done — harness lives in `test/` with `pnpm test`; (C) port to TypeScript + tsdown like the rest of the ecosystem.

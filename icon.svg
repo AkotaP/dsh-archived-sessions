@@ -1,0 +1,15 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Archived sessions: a blue file folder holding a white chat bubble. -->
+  <defs>
+    <linearGradient id="archived-sessions-folder" x1="6" y1="8" x2="30" y2="29" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7CB7FF"/>
+      <stop offset="1" stop-color="#145AF3"/>
+    </linearGradient>
+  </defs>
+  <path d="M5 11.25C5 9.18 6.68 7.5 8.75 7.5h5.1c1 0 1.96.4 2.67 1.12l1.42 1.43h9.31C29.32 10.05 31 11.73 31 13.8v11.45C31 27.32 29.32 29 27.25 29h-18.5C6.68 29 5 27.32 5 25.25V11.25Z" fill="url(#archived-sessions-folder)"/>
+  <rect x="11" y="14.5" width="14" height="8" rx="2.8" fill="#FFFFFF"/>
+  <path d="M15.5 22h4l-3.1 2.75c-.45.4-1.15.08-1.15-.52V22Z" fill="#FFFFFF"/>
+  <circle cx="14.8" cy="18.5" r="1.25" fill="#2563EB"/>
+  <circle cx="18" cy="18.5" r="1.25" fill="#2563EB"/>
+  <circle cx="21.2" cy="18.5" r="1.25" fill="#2563EB"/>
+</svg>

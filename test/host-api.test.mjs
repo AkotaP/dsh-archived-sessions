@@ -153,10 +153,12 @@ test("delete filePaths removes only produced files on the real filesystem", asyn
     const workspace = path.join(root, "workspace");
     const outFile = path.join(workspace, "out", "a.md");
     const keepFile = path.join(workspace, "keep", "b.txt");
+    const rootProduced = path.join(workspace, "root.md");
     await fsp.mkdir(path.dirname(outFile), { recursive: true });
     await fsp.mkdir(path.dirname(keepFile), { recursive: true });
     await fsp.writeFile(outFile, "produced");
     await fsp.writeFile(keepFile, "keep");
+    await fsp.writeFile(rootProduced, "root");
     const logDir = path.join(root, "sessions", "proj", "s1");
     await fsp.mkdir(logDir, { recursive: true });
     const logFile = path.join(logDir, "session.v4.jsonl");
@@ -167,6 +169,12 @@ test("delete filePaths removes only produced files on the real filesystem", asyn
       seq: 0,
       time: 1,
       data: { name: "write", arguments: JSON.stringify({ file_path: outFile }) },
+    };
+    const rootWriteEvent = {
+      type: "tool/call",
+      seq: 1,
+      time: 2,
+      data: { name: "write", arguments: JSON.stringify({ file_path: rootProduced }) },
     };
     // The double reflects the filesystem: once the record is gone the backend must
     // report the session as gone too, otherwise the post-delete wait would hang.
@@ -182,13 +190,17 @@ test("delete filePaths removes only produced files on the real filesystem", asyn
           return snapshot === undefined ? [] : [snapshot];
         },
       },
-      sessionQuery: { observeSession: async () => ({ header: meta, events: [writeEvent], [Symbol.dispose]() {} }) },
+      sessionQuery: { observeSession: async () => ({ header: meta, events: [writeEvent, rootWriteEvent], [Symbol.dispose]() {} }) },
       workspaceRegistry: { list: () => [{ path: workspace, sessionIds: [] }] },
     });
-    const response = await callApi(routes, "delete", { sessionId: "s1", filePaths: [outFile, keepFile] });
+    // workspace 本身也混进 filePaths：即使它（或其父目录）是产出文件的父目录、且路径带
+    // Windows 8.3 短名（realpath 会展开为长名），也绝不能递归删掉工作区根。
+    const response = await callApi(routes, "delete", { sessionId: "s1", filePaths: [outFile, keepFile, workspace] });
     assert.equal(response.status, 200);
-    assert.equal(await fsp.access(outFile).then(() => true).catch(() => false), false, "the produced file is removed");
+    assert.equal(await fsp.access(outFile).then(() => true).catch(() => false), false, "the produced file is removed even when the workspace path has an 8.3 alias");
     assert.equal(await fsp.access(keepFile).then(() => true).catch(() => false), true, "a path outside the produced list is left alone");
+    assert.equal(await fsp.access(workspace).then(() => true).catch(() => false), true, "the workspace root itself is never deleted recursively");
+    assert.equal(await fsp.access(rootProduced).then(() => true).catch(() => false), true, "other produced files survive a targeted deletion");
     assert.equal(await fsp.access(logFile).then(() => true).catch(() => false), false, "the session record is removed");
   } finally {
     if (previousHome === undefined) delete process.env.DSH_HOME;

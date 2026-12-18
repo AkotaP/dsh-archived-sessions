@@ -12,7 +12,7 @@
 
 > **Fork 声明**：本仓库是 [Zephyr-vibe/dsh-archived-sessions](https://github.com/Zephyr-vibe/dsh-archived-sessions) 的 **fork**，由 **AkotaP** 二次开发并维护（上游作者 Zephyr-vibe）；**本 fork 的仓库是 [AkotaP/dsh-archived-sessions](https://github.com/AkotaP/dsh-archived-sessions)**，安装与反馈都以它为准；版本号自 **0.2.0** 起与上游分开编号（上游最后发布的是 0.1.5）。上游的 MIT 许可与版权声明原样保留在 [LICENSE](LICENSE) 中；本 fork 的改动全部列在 [CHANGELOG.md](CHANGELOG.md)。
 >
-> 相对上游的主要改动：适配 **DSH 0.2.1-rc.2**（读取原语、0.2.x 当前会话识别、图标改名、slot 变化），并在 **0.2.3-alpha.2** 上复核（命名路由匿名准入）· 三处删除入口（标题栏 / 侧边栏「…」右边 / 「…」菜单里）与**独立开关**（走官方 settings 文档）· 分组视图可折叠 + **工作区横幅全选** · 删除链路安全校验与孤儿引用清理 · 删除弹窗的**子对话默认勾选 / 红色警示语义 / 置灰记忆** · 详情批量读取与详情卡缩进对齐 · 离线测试套件（49 条）。
+> 相对上游的主要改动：当前兼容基线 **DSH 0.3.0-rc.1+**（已清理旧版本回退，并在 **0.3.0-rc.4** 运行版上核对）· 三处删除入口（标题栏 / 侧边栏「…」右边 / 「…」菜单里）与**独立开关**（走官方 settings 文档）· 分组视图可折叠 + **工作区横幅全选** · 删除链路安全校验与孤儿引用清理 · 删除弹窗的**子对话默认勾选 / 红色警示语义 / 置灰记忆** · 详情批量读取与详情卡缩进对齐 · 离线测试套件（49 条）。
 
 [English](#english)
 
@@ -23,12 +23,15 @@
 - **工作区横幅全选**：分组视图里每个工作区标题内有一个「☐ 全选」复选框开关，一次全选/取消该组全部会话（折叠组也算）；计数固定宽度，不会影响开关对齐
 - 按标题 + 相对时间浏览对话，最近的排在最前
 - **搜索框**：按标题或 ID 实时过滤会话列表（「所有对话」与「归档会话」两个列表页都可用）
-- 勾选 / **按住左键在会话行上滑动批量勾选**（按下那一行的状态决定方向：没勾＝连续加选，已勾＝连续取消；滑过的行跟着变，松开左键结束）/ 全选 / 批量**归档**（记录保留）/ 批量**删除**（永久删除，带确认弹窗）
-- **三处「删除会话」入口**（0.1.7 适配）：官方在 0.1.7 重新开放了侧边栏行菜单（⋮）的插件注入点，因此删除入口有三处——**打开的会话标题栏**（🗑 垃圾桶图标）、**侧边栏会话行「…」右边的悬停按钮**、**侧边栏会话行「…」菜单里的「删除会话」项**；三处共用同一个细粒度确认弹窗，可勾选删除其下**子对话 / 下载·产出文件 / 整个文件夹**，默认勾选子对话（避免孤儿）、不勾选产出文件，可在弹窗里取消。后两处与标题栏是否显示可在「会话管理 → 设置」里分别开关（默认只开「…」右边的悬停按钮）
-- **删除确认弹窗的两项选项**：删除其下**子对话（子代理）**与**下载/产出文件**各自带一个可删数量徽标；**未开“记住上次选项”时子对话默认勾选**。红色只表示风险——**有子对话但未勾选**时整行转红并提示“会保留为孤儿子会话”，勾选状态不再染红（子对话复选框用强调色，文件保持原来的红色）。某项没有可删内容时整行置灰、复选框禁用，勾选状态与本次弹窗的初始选择一致（悬停说明「没有可删除的内容」）。开启「会话管理 → 设置 → 删除确认弹窗 → 记住上次的选项」后，每次打开弹窗都沿用上次对这两项的勾选
+- 勾选 / **按住左键在会话行上滑动批量勾选**（按下那一行的状态决定方向：没勾＝连续加选，已勾＝连续取消；选中区间随指针伸缩，快滑跳过的行自动补齐，**往回拖时刚经过的行立即恢复原状**，再往前拉重新选中）/ 全选 / 批量**归档**（记录保留）/ 批量**删除**（永久删除，带确认弹窗）
+- **三处「删除会话」入口**：侧边栏行菜单（⋮）带插件注入点，因此删除入口有三处——**打开的会话标题栏**（🗑 垃圾桶图标）、**侧边栏会话行「…」右边的悬停按钮**、**侧边栏会话行「…」菜单里的「删除会话」项**；三处共用同一个细粒度确认弹窗，可勾选删除其下**子对话 / 下载·产出文件 / 整个文件夹**，默认勾选子对话（避免孤儿）、不勾选产出文件，可在弹窗里取消。后两处与标题栏是否显示可在「会话管理 → 设置」里分别开关（默认只开「…」右边的悬停按钮）
+- **删除确认弹窗的两项选项**：删除其下**子对话（子代理）**与**下载/产出文件**各自带一个可删数量徽标；**未开“记住上次选项”时子对话默认勾选**。红色只表示风险——**有子对话但未勾选**时整行转红并提示“会保留为孤儿子会话”，勾选状态不再染红（子对话复选框用强调色，文件保持原来的红色）。某项没有可删内容时整行置灰、复选框禁用，勾选状态与本次弹窗的初始选择一致（悬停说明「没有可删除的内容」）。开启「会话管理 → 设置 → 删除确认弹窗 → 记住上次的选项」后，每次打开弹窗都沿用上次对这两项的勾选；两项右侧的展开按钮可点三角或它右边的空白区域展开/收起详情
 - 归档页支持**移出归档**（回到所有对话）
 - **打开记录文件夹**按钮：在系统文件管理器中打开所选会话的记录目录，跨平台（`explorer` / `open` / `xdg-open`）
 - 每行可展开详情（默认收起）：占用空间、最后更新、活动统计（轮次、步骤、消息数、工具调用分布、fetch 记录）、产出/下载文件、父会话与子会话（分叉）
+- **文件 / 文件夹右键菜单**：详情面板与删除确认弹窗里的文件、文件夹行支持右键「打开所在目录」「复制完整路径」；「打开所在目录」对文件会打开其所在目录并选中该文件
+- **路径显示**：勾选「显示路径」后，文件夹行显示完整绝对路径（中间省略、单行不折行，数量 `（N）` 固定在最右），文件行显示相对会话 cwd / 工作区根的相对路径（根外文件退回文件名）；完整绝对路径保留在悬停提示与右键菜单中
+- **文件树交互**：点击文件夹行切换展开/收起（复选框仍单独负责勾选）；文件/文件夹行支持按住左键滑动多选（锚点区间可回拖撤销、快滑补齐，从复选框也能起拖）
 - **子代理会话**嵌套显示在父会话下方（逐级缩进 + 左侧引导线 + 「子代理」徽标；父行永远与同级对齐，展开按钮不会把自己顶成「子对话」）；父会话被归档/过滤/删除而缺失时自动浮出为顶层行，并说明原因
 - **删除父会话不会级联**：子代理、分叉、下载/产出文件均保留，除非你显式勾选它们——避免误删
 - 当前打开的会话显示「当前会话」徽标，且**不可删除**
@@ -100,7 +103,7 @@ agent 会下载项目、放入 profile 的 `node_modules` 并注册到 `dsh.prof
 - **归档 / 恢复**：基于官方 `archiveSession` 相同的 `registry` 状态原语实现
 - **删除不级联**：只删除所选会话，子代理、分叉与文件均保留；运行中的会话拒绝删除（409）
 - **API 仅信任本机请求**（127.0.0.1 / localhost / ::1）；仅使用官方公开 API（`workspaceRegistry`、`sessionPersistence`、`sessionQuery`）
-- **核心版本**：面向 **DSH 0.2.3-alpha.2**（在 0.2.3-alpha.2 运行版上核对；0.1.7+ 的读取/归档回退仍保留）
+- **核心版本**：需要 **DSH 0.3.0-rc.1 及以上**（在 0.3.0-rc.4 运行版上核对；旧版本的读取/归档/删除兼容回退已移除）
 
 ### 开发与测试
 
@@ -135,7 +138,7 @@ A DSH web plugin: a **Session Manager** in Settings — manage every conversatio
 
 > **Fork notice**: this repository is a **fork** of [Zephyr-vibe/dsh-archived-sessions](https://github.com/Zephyr-vibe/dsh-archived-sessions), further developed and maintained by **AkotaP** (original work by Zephyr-vibe) — **this fork lives at [AkotaP/dsh-archived-sessions](https://github.com/AkotaP/dsh-archived-sessions)**, which is the canonical source for installing it and filing issues; versioning diverges from upstream at **0.2.0** (upstream last shipped 0.1.5). The upstream MIT license and copyright notice are kept verbatim in [LICENSE](LICENSE); every change made by this fork is listed in [CHANGELOG.md](CHANGELOG.md).
 >
-> Main differences from upstream: adapted to **DSH 0.2.1-rc.2** (read primitives, 0.2.x current-Session detection, renamed icon exports, new slots) and re-verified on **0.2.3-alpha.2** (anonymous route admission) · three delete entry points (title bar / right of the sidebar "…" / inside the "…" menu) with **independent switches** backed by the official settings document · collapsible workspace grouping + **workspace-banner select-all** · deletion validation and orphan-reference pruning · delete-dialog **default-checked sub-conversations / new red-warning semantics / greyed last-choice display** · bulk detail reads and aligned detail cards · an offline test suite (49 tests).
+> Main differences from upstream: compatible with **DSH 0.3.0-rc.1+** (legacy fallbacks removed; verified on the **0.3.0-rc.4** runtime) · three delete entry points (title bar / right of the sidebar "…" / inside the "…" menu) with **independent switches** backed by the official settings document · collapsible workspace grouping + **workspace-banner select-all** · deletion validation and orphan-reference pruning · delete-dialog **default-checked sub-conversations / new red-warning semantics / greyed last-choice display** · bulk detail reads and aligned detail cards · an offline test suite (49 tests).
 
 [中文](#中文)
 
@@ -146,12 +149,15 @@ A DSH web plugin: a **Session Manager** in Settings — manage every conversatio
 - **Workspace banner select-all**: each workspace heading carries a "☐ Select all" checkbox toggle that selects/clears the whole group (collapsed members included); the count column has a fixed width so the toggle never shifts
 - Browse conversations by title + relative time, newest first
 - **Search box**: filter the session list by title or id in real time (available on both list tabs)
-- Checkbox / **press-and-drag multi-select** (holding the left button on a row picks the direction — "add" when that row was unchecked, "remove" when it was checked — and every row you slide over follows it; releasing the button ends the gesture) / select-all / batch **archive** (records kept) / batch **delete** (permanent, with a confirmation modal)
-- **Three "Delete session" entry points** (0.1.7 adaptation): 0.1.7 reopened the sidebar row menu (⋮) to plugins, so there are now three — the **opened session's title bar** (🗑 trash icon), the **hover button right of a sidebar row's "…" trigger**, and a **"Delete session" row inside that "…" menu**; all three share one fine-grained confirmation dialog that lets you optionally delete this session's **sub-conversations / downloaded·produced files / whole folders**, with sub-conversations checked by default (to avoid orphans) and produced files unchecked; both can be changed in the dialog. The latter two, and the title-bar button, can each be switched off under Session manager → Settings (only the "…"-right hover button starts on)
-- **The two delete-dialog options** — sub-conversations (subagents) and downloaded/produced files — each carry a count badge; **sub-conversations are checked by default when the "remember" switch is off**. Red now marks risk only: **sub-conversations exist but are unchecked**, with a hint that they will remain as orphan subagent sessions. Checking no longer turns red (the subagent checkbox uses the accent colour, the file checkbox keeps its original red). An option with nothing to delete is greyed out and disabled but still shows the last choice (hover explains "nothing to delete"). With Settings → Delete confirmation dialog → "Remember the last choice" on, every dialog reuses your last selections
+- Checkbox / **press-and-drag multi-select** (holding the left button on a row picks the direction — "add" when that row was unchecked, "remove" when it was checked — the selection is an anchor range that grows and shrinks with the pointer, rows skipped by fast movement are filled in, and **dragging back immediately restores the rows you pass**; dragging forward again re-selects them) / select-all / batch **archive** (records kept) / batch **delete** (permanent, with a confirmation modal)
+- **Three "Delete session" entry points**: the sidebar row menu (⋮) accepts plugin items, so there are now three — the **opened session's title bar** (🗑 trash icon), the **hover button right of a sidebar row's "…" trigger**, and a **"Delete session" row inside that "…" menu**; all three share one fine-grained confirmation dialog that lets you optionally delete this session's **sub-conversations / downloaded·produced files / whole folders**, with sub-conversations checked by default (to avoid orphans) and produced files unchecked; both can be changed in the dialog. The latter two, and the title-bar button, can each be switched off under Session manager → Settings (only the "…"-right hover button starts on)
+- **The two delete-dialog options** — sub-conversations (subagents) and downloaded/produced files — each carry a count badge; **sub-conversations are checked by default when the "remember" switch is off**. Red now marks risk only: **sub-conversations exist but are unchecked**, with a hint that they will remain as orphan subagent sessions. Checking no longer turns red (the subagent checkbox uses the accent colour, the file checkbox keeps its original red). An option with nothing to delete is greyed out and disabled but still shows the last choice (hover explains "nothing to delete"). With Settings → Delete confirmation dialog → "Remember the last choice" on, every dialog reuses your last selections. The expand control to the right of each option accepts clicks on the triangle or the blank space to its right
 - **Unarchive** from the Archived tab (move back to All conversations)
 - **Open record folder** button: opens the selected session's record directory in your OS file manager — cross-platform via `explorer` / `open` / `xdg-open`
 - Expand each row for details (collapsed by default): size on disk, last update, activity stats (turns, steps, messages, tool-call distribution, fetch history), produced/downloaded files, parent and child (fork) sessions
+- **File / folder context menu**: file and folder rows in the detail panel and delete confirmation dialogs offer "Open containing folder" and "Copy full path"; opening a file's location opens its parent folder and selects the file
+- **Path display**: with "Show paths" enabled, folder rows show the full absolute path with a middle ellipsis (single line, no wrapping, count `(N)` fixed at the far right) while file rows show paths relative to the session cwd / workspace root (files outside the root fall back to the file name); the complete absolute path remains on hover and in the context menu
+- **File tree interactions**: clicking a folder row expands/collapses it (its checkbox still independently toggles selection); file and folder rows support press-and-drag multi-select with a reversible anchor range (dragging back undoes, fast skips are filled in, and dragging can start on a checkbox)
 - **Subagent sessions** are shown nested under their parent conversation (per-level indent, a guide line and a "subagent" badge; a parent row always aligns with its own level and the disclosure control never pushes it into looking like a child); when the parent is archived, filtered out or deleted they surface as top-level rows with the reason on hover
 - **Deleting a parent session does NOT cascade**: subagent children, forks, and downloaded/produced files are kept unless you explicitly select them — nothing is lost accidentally
 - The currently open session shows a **Current** badge and **cannot be deleted**
@@ -223,7 +229,7 @@ After installing, restart the web app — the Session Manager appears in Setting
 - **Archive / unarchive**: built on the same `registry` state primitives as the official `archiveSession`
 - **Non-cascading delete**: only the selected session is removed; subagents, forks and files are kept; running sessions are rejected (409)
 - **Loopback-only API** (127.0.0.1 / localhost / ::1); official public APIs only (`workspaceRegistry`, `sessionPersistence`, `sessionQuery`)
-- **Core version**: built for **DSH 0.2.3-alpha.2** (verified against the 0.2.3-alpha.2 runtime; 0.1.7+ read/archive fallbacks are kept)
+- **Core version**: requires **DSH 0.3.0-rc.1 or newer** (verified against the 0.3.0-rc.4 runtime; legacy read/archive/delete fallbacks removed)
 
 ### Development & tests
 
