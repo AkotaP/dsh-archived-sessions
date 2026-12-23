@@ -113,3 +113,32 @@ test("delete-file accepts a code-run-produced file and still refuses unknown pat
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("delete-file reads workspace roots from the default environment on DSH 0.4", async () => {
+  const dir = await makeProject();
+  try {
+    const produced = join(dir, "produced.txt");
+    await writeFile(produced, "produced");
+    const sessionId = "session-env-workspace";
+    const events = [
+      { type: "tool/ptc-dispatch-start", data: { subCallId: "c1:env:1", name: "write", arguments: { file_path: "produced.txt" } } }
+    ];
+    const routes = await mountWithSession({
+      sessions: { get: (id) => id === sessionId ? liveSession(sessionId, dir, events) : undefined, list: () => [] },
+      workspaceRegistry: {
+        list: () => [{ id: "ws-env", defaultEnvironmentId: "env-main", sessionIds: [] }],
+        environments: {
+          get: (id) => id === "env-main"
+            ? { id, resources: [{ kind: "dir", path: dir }] }
+            : undefined,
+        },
+      },
+    });
+    const deleted = await callApi(routes, "delete-file", { sessionId, path: produced });
+    assert.equal(deleted.status, 200);
+    assert.equal(deleted.body.value.deleted, true);
+    await assert.rejects(stat(produced));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
