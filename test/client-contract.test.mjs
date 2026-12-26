@@ -82,7 +82,7 @@ test("selecting the menu row closes the menu, and the dialog then deletes", asyn
   footer[1].props.onClick();
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.deepEqual(deleted.filter(([method]) => method === "delete"), [
-    ["delete", { sessionId: "s1", subagentIds: [], filePaths: [] }],
+    ["delete", { sessionId: "s1", filePaths: [] }],
   ]);
   assert.equal(renderComponent(overlay, slots.get("shell.overlay").component, { t: T, useSessions }), null, "the request is cleared after a successful delete");
 });
@@ -197,30 +197,32 @@ const optionInput = (row) => row.props.children[0].props.children[0];
 /** The open modal element of a rendered dialog. */
 const openModal = (elements) => elements.find((el) => el.props.__stub === "Modal" && el.props.open === true);
 
-test("the delete dialog counts deletable items and greys out empty options", async () => {
+test("the delete dialog counts files and greys out the empty file option", async () => {
   const withItems = await openDeleteDialog({
     byId: { s1: { title: "Parent" }, k1: { title: "Kid", origin: "subagent", parentId: "s1" } },
     details: { cwd: "E:/ws", files: [{ path: "E:/ws/out/report.md" }] },
   });
   let elements = withItems.render();
   let rows = optionRows(elements);
-  assert.deepEqual(rows.map((row) => row.props["data-delete-option"]), ["subagents", "files"]);
-  assert.deepEqual(rows.map((row) => row.props["data-count"]), ["1", "1"], "each option counts what it would delete");
-  assert.deepEqual(rows.map((row) => row.props.children[0].props.children[2].props.children), ["（1）", "（1）"], "the count is visible next to the label");
+  assert.deepEqual(rows.map((row) => row.props["data-delete-option"]), ["files"]);
+  assert.deepEqual(rows.map((row) => row.props["data-count"]), ["1"]);
+  assert.deepEqual(rows.map((row) => row.props.children[0].props.children[2].props.children), ["（1）"], "the count is visible next to the label");
   assert.equal(rows.every((row) => !hasClass(row, "aRchv_deleteOptionOff")), true, "an option with items stays actionable");
   assert.equal(rows.every((row) => optionInput(row).props.disabled === false), true);
+  assert.equal(hasClass(rows[0], "aRchv_deleteOptionWarn"), false, "the file option never renders the removed sub-conversation warning");
 
   const empty = await openDeleteDialog({ byId: { s1: { title: "Solo" } }, details: { cwd: "E:/ws", files: [] } });
   elements = empty.render();
   rows = optionRows(elements);
-  assert.deepEqual(rows.map((row) => row.props["data-count"]), ["0", "0"]);
+  assert.deepEqual(rows.map((row) => row.props["data-count"]), ["0"]);
   assert.equal(rows.every((row) => hasClass(row, "aRchv_deleteOptionOff")), true, "nothing to delete greys the option out");
   assert.equal(rows.every((row) => optionInput(row).props.disabled === true), true, "and disables its toggle");
-  assert.deepEqual(rows.map((row) => optionInput(row).props.checked), [true, false], "empty options show the same defaults as available ones");
+  assert.deepEqual(rows.map((row) => optionInput(row).props.checked), [false], "the empty option shows the same default as an available one");
   assert.equal(rows.every((row) => row.props.children[0].props.title === "optionEmpty"), true, "with the reason on hover");
 });
 
-test("the option memory restores the last subagent and file choices when enabled", async () => {
+
+test("the option memory restores the last file choice when enabled", async () => {
   const scenario = {
     byId: { s1: { title: "Parent" }, k1: { title: "Kid", origin: "subagent", parentId: "s1" } },
     details: { cwd: "E:/ws", files: [{ path: "E:/ws/out/report.md" }] },
@@ -229,13 +231,10 @@ test("the option memory restores the last subagent and file choices when enabled
     const dialog = await openDeleteDialog({ ...scenario, config: { rememberDeleteOptions: remember } });
     let elements = dialog.render();
     const rows = () => optionRows(elements);
-    assert.equal(optionInput(rows()[0]).props.checked, true, "sub-conversations start selected by default");
-    assert.equal(optionInput(rows()[1]).props.checked, false, "produced files still start unchecked");
+    assert.equal(optionInput(rows()[0]).props.checked, false, "produced files start unchecked");
     optionInput(rows()[0]).props.onChange({ target: { checked: true } });
     elements = dialog.render();
-    optionInput(rows()[1]).props.onChange({ target: { checked: true } });
-    elements = dialog.render();
-    assert.equal(rows().every((row) => hasClass(row, "aRchv_deleteOptionOn")), true, "checked options get the highlighted style");
+    assert.equal(hasClass(rows()[0], "aRchv_deleteOptionOn"), true, "checked files get the highlighted style");
     openModal(elements).props.footer.props.children[0].props.onClick(); // cancel
     assert.deepEqual(dialog.render(), [], "cancelling closes the overlay entry");
     dialog.openRequest();
@@ -244,11 +243,12 @@ test("the option memory restores the last subagent and file choices when enabled
     elements = dialog.render();
     return rows().map((row) => optionInput(row).props.checked);
   };
-  assert.deepEqual(await cycle(true), [true, true], "memory on: the previous choices come back");
-  assert.deepEqual(await cycle(false), [true, false], "memory off: sub-conversations default to selected, files stay unchecked");
+  assert.deepEqual(await cycle(true), [true], "memory on: the previous choice comes back");
+  assert.deepEqual(await cycle(false), [false], "memory off: produced files default to unchecked");
 });
 
-test("sub-conversations default to selected, and only an unchecked option warns in red", async () => {
+
+test("the removed sub-conversation option is gone and files never warn", async () => {
   const dialog = await openDeleteDialog({
     byId: { s1: { title: "Parent" }, k1: { title: "Kid", origin: "subagent", parentId: "s1" } },
     details: { cwd: "E:/ws", files: [{ path: "E:/ws/out/report.md" }] },
@@ -256,51 +256,44 @@ test("sub-conversations default to selected, and only an unchecked option warns 
   });
   let elements = dialog.render();
   let rows = optionRows(elements);
-  assert.equal(optionInput(rows[0]).props.checked, true, "sub-conversations are selected by default");
-  assert.equal(hasClass(rows[0], "aRchv_deleteOptionWarn"), false, "a selected option is not a warning");
-  assert.equal(hasClass(rows[1], "aRchv_deleteOptionWarn"), false, "an unchecked file option is not a warning either");
-
-  optionInput(rows[1]).props.onChange({ target: { checked: true } });
+  assert.deepEqual(rows.map((row) => row.props["data-delete-option"]), ["files"], "only the produced-file option remains");
+  assert.equal(optionInput(rows[0]).props.checked, false, "produced files start unchecked");
+  assert.equal(hasClass(rows[0], "aRchv_deleteOptionWarn"), false, "an unchecked file option is not a warning");
+  assert.equal(textOf(elements).some((text) => typeof text === "string" && text.includes("deleteCascade")), false, "the sub-conversation toggle is not rendered");
+  optionInput(rows[0]).props.onChange({ target: { checked: true } });
   elements = dialog.render();
   rows = optionRows(elements);
-  assert.equal(hasClass(rows[1], "aRchv_deleteOptionOn"), true, "checking files highlights the option");
-  assert.equal(hasClass(rows[1], "aRchv_deleteOptionWarn"), false, "checking files does not turn the row red");
-
-  optionInput(rows[0]).props.onChange({ target: { checked: false } });
-  elements = dialog.render();
-  rows = optionRows(elements);
-  assert.equal(hasClass(rows[0], "aRchv_deleteOptionWarn"), true, "leaving sub-conversations unchecked is the warning state");
-  assert.equal(hasClass(rows[0], "aRchv_deleteOptionOn"), false, "an unchecked option is not highlighted as selected");
-  assert.ok(textOf([rows[0]]).includes("deleteWarnSubagents"), "the warning carries an explanatory hint");
+  assert.equal(hasClass(rows[0], "aRchv_deleteOptionOn"), true, "checking files highlights the option");
+  assert.equal(hasClass(rows[0], "aRchv_deleteOptionWarn"), false, "checking files does not turn the row red");
 });
 
+
 for (const rememberDeleteOptions of [false, true]) {
-  test(`disabled delete options follow this dialog’s preselection (remember: ${rememberDeleteOptions})`, async () => {
+  test("disabled file option follows this dialog's preselection (remember: " + rememberDeleteOptions + ")", async () => {
     const byId = { s1: { title: "Parent" }, k1: { title: "Kid", origin: "subagent", parentId: "s1" } };
     const details = { cwd: "E:/ws", files: [{ path: "E:/ws/out/report.md" }] };
     const dialog = await openDeleteDialog({ byId, details, config: { rememberDeleteOptions } });
     let elements = dialog.render();
-    optionInput(optionRows(elements)[0]).props.onChange({ target: { checked: false } });
-    elements = dialog.render();
-    optionInput(optionRows(elements)[1]).props.onChange({ target: { checked: true } });
+    optionInput(optionRows(elements)[0]).props.onChange({ target: { checked: true } });
     elements = dialog.render();
     openModal(elements).props.footer.props.children[0].props.onClick(); // cancel
     assert.deepEqual(dialog.render(), []);
 
-    delete byId.k1; // the next dialog has nothing to delete at all
+    delete byId.k1;
     details.files.length = 0;
     dialog.openRequest();
     dialog.render();
     await new Promise((resolve) => setTimeout(resolve, 30));
     elements = dialog.render();
     const rows = optionRows(elements);
-    assert.deepEqual(rows.map((row) => row.props["data-count"]), ["0", "0"]);
+    assert.deepEqual(rows.map((row) => row.props["data-count"]), ["0"]);
     assert.ok(rows.every((row) => optionInput(row).props.disabled));
-    const expected = rememberDeleteOptions ? [false, true] : [true, false];
+    const expected = rememberDeleteOptions ? [true] : [false];
     assert.deepEqual(rows.map((row) => optionInput(row).props.checked), expected);
     assert.deepEqual(rows.map((row) => hasClass(row, "aRchv_deleteOptionOn")), expected);
   });
 }
+
 
 test("the dialog reads every session's details concurrently", async () => {
   let inFlight = 0;
@@ -323,7 +316,7 @@ test("the dialog reads every session's details concurrently", async () => {
   const elements = dialog.render();
   assert.equal(calls, 6, "one details read per session (parent + five subagents)");
   assert.ok(peak > 1, "the reads overlap, so subagents no longer cost one round-trip each");
-  assert.deepEqual(optionRows(elements).map((row) => row.props["data-count"]), ["5", "0"]);
+  assert.deepEqual(optionRows(elements).map((row) => row.props["data-count"]), ["0"]);
 });
 
 test("the file option lights up as soon as one file is found", async () => {
@@ -344,16 +337,17 @@ test("the file option lights up as soon as one file is found", async () => {
   };
   const dialog = await openDeleteDialog({ byId, details: {}, install, waitMs: 5 });
   let rows = optionRows(dialog.render());
-  assert.deepEqual(rows.map((row) => row.props["data-count"]), ["2", "1"], "the parent's file is counted before the subagents answer");
-  assert.equal(hasClass(rows[1], "aRchv_deleteOptionOff"), false, "one file is enough to stop greying the option out");
-  assert.equal(optionInput(rows[1]).props.disabled, false, "and to make it usable right away");
-  assert.equal(rows[1].props.children[0].props.children[2].props.children, "（1）", "the count is already the real one");
+  assert.deepEqual(rows.map((row) => row.props["data-count"]), ["1"], "the parent's file is counted before the subagents answer");
+  assert.equal(hasClass(rows[0], "aRchv_deleteOptionOff"), false, "one file is enough to stop greying the option out");
+  assert.equal(optionInput(rows[0]).props.disabled, false, "and to make it usable right away");
+  assert.equal(rows[0].props.children[0].props.children[2].props.children, "（1）", "the count is already the real one");
 
   await new Promise((resolve) => setTimeout(resolve, 500));
   rows = optionRows(dialog.render());
-  assert.deepEqual(rows.map((row) => row.props["data-count"]), ["2", "1"], "later responses only settle the count");
-  assert.equal(hasClass(rows[1], "aRchv_deleteOptionOff"), false);
+  assert.deepEqual(rows.map((row) => row.props["data-count"]), ["1"], "later responses only settle the count");
+  assert.equal(hasClass(rows[0], "aRchv_deleteOptionOff"), false);
 });
+
 
 test("an empty file set stays greyed but swaps the placeholder for the settled count", async () => {
   const install = () => {
@@ -367,14 +361,15 @@ test("an empty file set stays greyed but swaps the placeholder for the settled c
   const byId = { s1: { title: "Parent" }, k1: { title: "Kid", origin: "subagent", parentId: "s1" } };
   const dialog = await openDeleteDialog({ byId, details: {}, install, waitMs: 5 });
   let rows = optionRows(dialog.render());
-  assert.equal(rows[1].props.children[0].props.children[2].props.children, "（…）", "an unknown count shows as a placeholder");
-  assert.equal(hasClass(rows[1], "aRchv_deleteOptionOff"), true, "and the option stays greyed while unknown");
+  assert.equal(rows[0].props.children[0].props.children[2].props.children, "（…）", "an unknown count shows as a placeholder");
+  assert.equal(hasClass(rows[0], "aRchv_deleteOptionOff"), true, "and the option stays greyed while unknown");
 
   await new Promise((resolve) => setTimeout(resolve, 350));
   rows = optionRows(dialog.render());
-  assert.equal(rows[1].props.children[0].props.children[2].props.children, "（0）", "the settled count replaces the placeholder");
-  assert.equal(hasClass(rows[1], "aRchv_deleteOptionOff"), true, "still greyed because there really is nothing to delete");
+  assert.equal(rows[0].props.children[0].props.children[2].props.children, "（0）", "the settled count replaces the placeholder");
+  assert.equal(hasClass(rows[0], "aRchv_deleteOptionOff"), true, "still greyed because there really is nothing to delete");
 });
+
 
 test("confirming before the scan settles still deletes the files found later", async () => {
   const calls = [];
@@ -400,7 +395,7 @@ test("confirming before the scan settles still deletes the files found later", a
 
   // prime the option memory ("files" remembered as checked), then close
   let elements = dialog.render();
-  optionInput(optionRows(elements)[1]).props.onChange({ target: { checked: true } });
+  optionInput(optionRows(elements)[0]).props.onChange({ target: { checked: true } });
   elements = dialog.render();
   openModal(elements).props.footer.props.children[0].props.onClick(); // cancel
   assert.deepEqual(dialog.render(), []);
@@ -409,7 +404,7 @@ test("confirming before the scan settles still deletes the files found later", a
   dialog.openRequest();
   dialog.render();
   await new Promise((resolve) => setTimeout(resolve, 5));
-  assert.equal(optionRows(dialog.render())[1].props["data-count"], "1", "only the first file is known when confirm is clicked");
+  assert.equal(optionRows(dialog.render())[0].props["data-count"], "1", "only the first file is known when confirm is clicked");
   openModal(dialog.render()).props.footer.props.children[1].props.onClick();
 
   await new Promise((resolve) => setTimeout(resolve, 300));
@@ -835,11 +830,11 @@ function batchDeleteFixture() {
   const selectAll = () => findElement(render(), (el) => hasClass(el, "aRchv_selectAll")).props.children[0].props.onChange({ target: { checked: true } });
   const openBatch = () => findElement(render(), (el) => el.props.children === "delete").props.onClick();
   const confirm = () => openModal(render()).props.footer.props.children[1].props.onClick();
-  const deletes = () => calls.filter(([method]) => method === "delete").map(([, payload]) => [payload.sessionId, payload.subagentIds]);
+  const deletes = () => calls.filter(([method]) => method === "delete").map(([, payload]) => payload);
   return { calls, state, render, selectAll, openBatch, confirm, deletes };
 }
 
-test("a batch delete submits each target's own sub-conversations only", async () => {
+test("a batch delete submits one request per root target without sub-conversation options", async () => {
   // Regression: the dialog used to broadcast the SELECTION's whole descendant set
   // to every target, so the host's invalid-subagent fence 403'd the entire batch
   // as soon as any selected parent had a sub-conversation.
@@ -849,7 +844,7 @@ test("a batch delete submits each target's own sub-conversations only", async ()
   await new Promise((resolve) => setTimeout(resolve, 60));
   fixture.confirm();
   await new Promise((resolve) => setTimeout(resolve, 260));
-  assert.deepEqual(fixture.deletes(), [["s1", ["k1"]], ["s2", []]], "each target carries just its own descendants");
+  assert.deepEqual(fixture.deletes(), [{ sessionId: "s1", filePaths: [] }, { sessionId: "s2", filePaths: [] }], "each root is submitted once, without the retired selection field");
   assert.ok(fixture.state.refreshCalls >= 2, "the list is re-pulled after the delete, not just the in-flight pull");
   // The client store can still list a Session the Host already removed (subagent
   // removals only flip a status); the page must hide it right away.
@@ -867,7 +862,7 @@ test("a selected child is folded into its parent's cascade", async () => {
   await new Promise((resolve) => setTimeout(resolve, 60));
   fixture.confirm();
   await new Promise((resolve) => setTimeout(resolve, 260));
-  assert.deepEqual(fixture.deletes(), [["s1", ["k1"]], ["s2", []]], "the child rides the parent's cascade, never its own root request");
+  assert.deepEqual(fixture.deletes(), [{ sessionId: "s1", filePaths: [] }, { sessionId: "s2", filePaths: [] }], "the child rides the parent's unconditional cascade, never its own root request");
 });
 
 /** A client context whose main view shows the given Session in the given Workspace. */

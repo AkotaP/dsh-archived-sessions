@@ -101,13 +101,13 @@ pnpm install     # 依赖：宿主半边必须自带 @deepseek-ai/schemastery
 pnpm test        # 等价于仓库根跑 node --test（自动发现 test/**/*.test.mjs）
 ```
 
-`test/` 里是**桩模块图 + 迷你 React**（`test/support/harness.mjs`）：直接跑构建产物 `lib/index.js` / `lib/client.js`，用 `node:test` 断言。当前共 **64** 条（`node --test` 报告口径，含 harness 文件自身 1 条），全部通过；覆盖观察租约释放、真实文件删除白名单、非 jsonl 后端 501、运行中子代理 409、非法 subagentIds、socket 回环、活跃归档 409、details-batch 与旧宿主回退、横幅全选、当前会话识别、分组搜索、幽灵归档行、详情卡缩进、`ctx.inject` 延迟绑定，以及 0.3.1 新增的「批量删除按目标分组」「未落盘子代理删除」「删除后等待持久化清理」「宿主进程级名单跨刷新」「删除当前会话后打开新会话」。
+`test/` 里是**桩模块图 + 迷你 React**（`test/support/harness.mjs`）：直接跑构建产物 `lib/index.js` / `lib/client.js`，用 `node:test` 断言。当前共 **68** 条（`node --test` 报告口径，含 harness 文件自身 1 条），全部通过；覆盖观察租约释放、真实文件删除白名单、非 jsonl 后端 501、运行中子代理 409、官方 `workspaceRegistry.deleteSession` 委托与 legacy 全量后代回退、`deletedIds` 返回、socket 回环、活跃归档 409、details-batch、横幅全选、当前会话识别、分组搜索、幽灵归档行、详情卡缩进、`ctx.inject` 延迟绑定，以及 0.3.1 新增的「批量删除按目标分组」「未落盘子代理删除」「删除后等待持久化清理」「宿主进程级名单跨刷新」「删除当前会话后打开新会话」。
 
 | 文件 | 锁住的契约 |
 |---|---|
-| `test/client-contract.test.mjs` | 五个 slot 的名字/order/id；菜单项结构（危险色 + 分隔线 + 图标，且**菜单树里没有弹窗**）；点选 → `shell.overlay` 弹窗 → `POST /archived/api/delete`；分组折叠（两个标签页 + 单列表）；弹窗文案（`deleteConfirm` + 危险类）与工具栏保留「删除选中」；**选项行计数与「无可删内容置灰禁用」**、**置灰保留记忆勾选**、**选项记忆的继承与关闭**、**渐进刷新（首个文件即解除置灰 / 空集显示占位符）**、**并发读取**、**确认时等待扫描并补上后发现的文件**、**详情缓存只作首帧直出、每次展开都后台重取**；**折叠层级（父行零位移的固定挂件栏、子级 margin-left 逐级 +16、孤儿子代理按顶层渲染并带父会话提示、搜索命中子代理不被吞、无死箭头、归档页子级跟随父级）**；**批量删除按目标分组（每个目标只提交自己的后代；父+子同时选中时子折叠进父级联）**；fresh install 默认只开侧边栏；样式规则与 "客户端 `DELETE_CONFIG_ID` 必须等于 `cordis.patch.yml` 里的条目 id" |
+| `test/client-contract.test.mjs` | 五个 slot 的名字/order/id；菜单项结构（危险色 + 分隔线 + 图标，且**菜单树里没有弹窗**）；点选 → `shell.overlay` 弹窗 → `POST /archived/api/delete`；分组折叠（两个标签页 + 单列表）；弹窗文案（`deleteConfirm` + 危险类）与工具栏保留「删除选中」；**只保留产出文件选项（子对话勾选行/详情/载荷已移除）**、**计数与「无可删内容置灰禁用」**、**置灰保留记忆勾选**、**选项记忆的继承与关闭（仅产出文件）**、**渐进刷新（首个文件即解除置灰 / 空集显示占位符）**、**并发读取**、**确认时等待扫描并补上后发现的文件**、**详情缓存只作首帧直出、每次展开都后台重取**；**折叠层级（父行零位移的固定挂件栏、子级 margin-left 逐级 +16、孤儿子代理按顶层渲染并带父会话提示、搜索命中子代理不被吞、无死箭头、归档页子级跟随父级）**；**批量删除按根目标去重（父+子同时选中时子折叠进父级联；载荷不再发送 `subagentIds`）**；fresh install 默认只开侧边栏；样式规则与 "客户端 `DELETE_CONFIG_ID` 必须等于 `cordis.patch.yml` 里的条目 id" |
 | `test/config-channel.test.mjs` | 宿主 `Config` 三字段都是 `volatile`；`volatileForm`/`isVolatilePath`/`projectForm` 能投影与写入（抄自 dsh-settings 的实现）；客户端挂载即读文档、一次勾选 = 一次 `form.set`、成功闪绿字并自动收起、被拒绝/抛错/命名空间缺失都出红字；缺服务仍能加载并用默认值；清单里依赖与 `dsh.client.inject` 的声明 |
-| `test/host-api.test.mjs` | 运行中会话 409 `session-busy`；只允许 loopback（外部 Host 403）；缺 sessionId 400；未知 method 404；**已下线的私有 config 接口保持 404**（防止有人把旧通道偷偷加回来）；**未落盘（pending）子代理可删且不会 501**（`hasPendingSession` 判定）、**删除会等到持久化层不再报告该 id** |
+| `test/host-api.test.mjs` | 运行中会话 409 `session-busy`；只允许 loopback（外部 Host 403）；缺 sessionId 400；未知 method 404；**已下线的私有 config 接口保持 404**；**官方 `workspaceRegistry.deleteSession` 委托（叶子/带子代理父会话）、产物文件在官方成功后才清理、官方错误映射、返回 `deletedIds`、宿主进程级已删名单**；**未落盘（pending）子代理在 legacy 回退中随父会话删除且不会 501**（`hasPendingSession` 判定）、**legacy 删除会等到持久化层不再报告该 id** |
 | `test/detail-files.test.mjs` | 产出文件判定覆盖 `tool/call` 与内层 `tool/ptc-dispatch-start`/`tool/ptc-dispatch`；相对路径按会话 cwd 绝对化、优先取结果里的 `<path>`；不存在的路径被 stat 过滤；内层调用计入工具分布与 fetch、同一次调用的结果不重复计数；`delete-file` 接受代码内产出文件、仍拒绝非产出文件 |
 | `test/path-display.test.mjs` | 路径中间省略 / 相对路径 / 右键菜单（打开所在目录、复制完整路径）；`open-path` 校验；文件夹行点击展开、锚点区间拖选（回拖撤销、快滑补齐、复选框起拖）；会话管理主列表可逆拖选 |
 
@@ -133,9 +133,9 @@ pnpm test        # 等价于仓库根跑 node --test（自动发现 test/**/*.te
 8. 宿主拿不到"浏览器当前会话"，所以**单个删除**可以删掉你正在看的空闲会话（批量路径靠 `selectableIds` 排除了 current 行）。
 9. 产出文件判定必须同时认 `tool/call` 和代码内派发的 `tool/ptc-dispatch-start`/`tool/ptc-dispatch`，且相对路径按**会话 cwd** 绝对化——当前 harness 里 agent 只直接调 `run_code`，只认外层 `write`/`edit` 会让所有新会话的产出文件、删除弹窗的「删除产出文件」计数与单个文件删除（归属校验）一起失效。
 10. 详情卡缩进 = 行内边距 8 + （有展开箭头槽位时 28）+ 子代理层级缩进 + 1（复选框居中）；漏掉箭头槽位会让“所有对话”里卡片贴最左，而归档页（无槽位）看起来正常。
-11. 删除弹窗的红色只表示“有子对话但未勾选”；子对话默认勾选、文件默认不勾选；置灰项仍显示上次勾选状态，不要改成强制清空。
+11. 删除弹窗现在只保留产出文件选项：子对话不再提供保留开关，随父会话一并删除（官方接口保留普通 fork/rewind，legacy 回退删全部后代）；产出文件默认不勾选；置灰项仍显示上次勾选状态，不要改成强制清空。
 12. `details-batch` 是插件自带接口：客户端 >10 个会话走批量、≤10 逐个，旧宿主 404 时自动回退；详情缓存 5 秒 TTL，删除前宿主仍会做产物文件白名单校验。
-13. **批量删除的 `subagentIds` 必须按目标分组**：`delete` 接口只接受「属于该会话的真实后代」，把整批选中会话的后代合集广播给每个请求会让无关目标全部 403 `invalid-subagent`。父会话与它自己的子对话同时被选中时，子对话要折叠进父的级联，否则第二个请求会 404（记录已不存在）。
+13. **批量删除仍按根目标去重**：父会话与它自己的子对话同时被选中时，只提交父会话请求，避免对已随父删除的子会话再发请求导致 404。`subagentIds` 已从界面与协议移除并被宿主忽略；官方 `deleteSession` 自行处理 subagent/side 后代，legacy 回退删除收集到的全部后代。
 14. **删除返回前必须等持久化层也清干净**：`session/disposed` 触发的写句柄 close 是异步的，`session.list` 会把 backend 的 pending 条目当成存在的会话；工作区已 detach → 客户端刷新后出现「未分组」幽灵行，重启才消失。`waitForSessionsGone` 同时等 live store 与 `stat() === undefined`（2 秒上限、退避），超时再 detach + 重删目录并打日志。
 15. **客户端也会自己留幽灵行**：DSH 客户端对 subagent 的 removal 只把 summary 改成「已停止」（`kind: 'status'`），不移除行；真正的移除靠下一次 `session/list` 基线，而 `refreshList` 是**单飞**的——删除后的那次刷新可能复用到删除前在飞的请求。所以宿主在删除成功后把 id 记进**进程级内存名单**（`recordDeletedSessions`，新增 `deleted-ids` 接口），客户端每次挂载拉回这份名单再过滤——Web 刷新/关标签页/换标签页都有效，**只有 DSH 宿主进程重启才清空**；本地另留 `sessionStorage['dsh-archived-sessions/deleted-ids']` 兜底（热重载、旧宿主无接口时）。删除后连刷两次基线、挂载时再补一次。诊断口诀：宿主 `details` 已 404 但 UI 还有行 = 客户端 store 残留，不是宿主的锅。
 16. **「无 location 的 stat 快照」要区分 pending 与不支持的 backend**：jsonl backend 用 `hasPendingSession(id)` 证明；没有这个方法的 backend 保持「非 live 即不支持 → 501」的旧语义，别一律当成可删。
@@ -167,7 +167,7 @@ pnpm test        # 等价于仓库根跑 node --test（自动发现 test/**/*.te
 | `docs/详细.png` | ② 详情：占用空间、活动统计、产出文件、关联对话 |
 | `docs/子智能体.png` | ③ 子代理：子对话嵌套在父会话下 |
 | `docs/删除.png` | ④ 删除入口：侧边栏会话行「…」右边的删除按钮（悬停提示） |
-| `docs/删除详细.png` | ⑤ 删除确认弹窗（子对话 / 产出文件计数与展开列表） |
+| `docs/删除详细.png` | ⑤ 删除确认弹窗（产出文件计数与展开列表；旧截图可能仍含已移除的子对话选项） |
 | `docs/归档.png` | ⑥ 归档：归档会话标签页（含「移出归档」） |
 | `docs/设置.png` | ⑦ 设置：三个删除入口开关 + 记住上次的选项 |
 

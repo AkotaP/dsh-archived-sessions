@@ -81,21 +81,10 @@ test("deleting a session with a running subagent is refused", async () => {
       header("child", { parentSession: "parent", origin: "subagent" }),
     ]),
   });
-  const response = await callApi(routes, "delete", { sessionId: "parent", subagentIds: ["child"] });
+  const response = await callApi(routes, "delete", { sessionId: "parent" });
   assert.equal(response.status, 409);
   assert.equal(response.body.error.code, "session-busy");
   assert.match(response.body.error.message, /子会话正在运行/);
-});
-
-test("subagentIds must name actual descendants", async () => {
-  const routes = await mountHost({
-    agents: { get: () => undefined },
-    sessions: { get: () => undefined, list: () => [] },
-    sessionPersistence: persistenceStub([header("parent"), header("child", { parentSession: "parent", origin: "subagent" }), header("stranger")]),
-  });
-  const response = await callApi(routes, "delete", { sessionId: "parent", subagentIds: ["stranger"] });
-  assert.equal(response.status, 403);
-  assert.equal(response.body.error.code, "invalid-subagent");
 });
 
 test("a non-loopback socket is refused even with a loopback Host header", async () => {
@@ -224,7 +213,7 @@ test("a backend that cannot locate the record reports 501 instead of pretending"
   assert.equal(response.body.error.code, "unsupported");
 });
 
-test("a pending subagent with no live entry is deleted instead of failing with 501", async () => {
+test("legacy fallback removes a pending subagent together with its parent", async () => {
   // 删除父会话时，尚未落盘的子代理只以 backend 的 pending 条目存在：它既没有
   // live session，也没有磁盘目录。旧实现只在 live 时才认这种状态，结果整批删除
   // 落到 unsupported/501（"找不到记录"的观感）。
@@ -258,7 +247,7 @@ test("a pending subagent with no live entry is deleted instead of failing with 5
         list: async () => [{ header: parentHeader, revision: "r-parent" }, { header: childHeader, revision: "memory:1" }],
       },
     });
-    const response = await callApi(routes, "delete", { sessionId: "parent", subagentIds: ["child"] });
+    const response = await callApi(routes, "delete", { sessionId: "parent" });
     assert.equal(response.status, 200, JSON.stringify(response.body));
     assert.equal(response.body.ok, true);
     assert.ok(childStats >= 3, "the delete waits until the pending record is gone");
@@ -303,4 +292,120 @@ test("the host remembers deleted ids for the lifetime of its process", async () 
   });
   const afterRestart = await callApi(restarted, "deleted-ids", {});
   assert.deepEqual(afterRestart.body.value.ids, [], "the set is process-scoped, not persisted");
+});
+
+test("delete delegates to official workspaceRegistry.deleteSession when the deletion set matches", async () => {
+  const calls = [];
+  const routes = await mountHost({
+    agents: { get: () => undefined },
+    sessions: { get: () => undefined, list: () => [] },
+    sessionPersistence: {
+      capabilities: () => ({ delete: true }),
+      list: async () => [{ header: { id: "s1", cwd: "/ws" }, revision: "r1" }],
+    },
+    workspaceRegistry: {
+      list: () => [],
+      deleteSession: async (id) => { calls.push(id); return [id]; },
+    },
+  });
+  const response = await callApi(routes, "delete", { sessionId: "s1" });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.deepEqual(response.body.value, { sessionId: "s1", deletedIds: ["s1"] });
+  assert.deepEqual(calls, ["s1"], "a leaf request removes exactly the official deletion set");
+  const listed = await callApi(routes, "deleted-ids", {});
+  assert.ok(listed.body.value.ids.includes("s1"));
+});
+
+test("official delete removes validated produced files only after deletion succeeds", async () => {
+  const fsp = await import("node:fs/promises");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "dsh-archived-official-"));
+  const previousHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = root;
+  try {
+    const workspace = path.join(root, "workspace");
+    const outFile = path.join(workspace, "out", "a.md");
+    const keepFile = path.join(workspace, "keep", "b.txt");
+    await fsp.mkdir(path.dirname(outFile), { recursive: true });
+    await fsp.mkdir(path.dirname(keepFile), { recursive: true });
+    await fsp.writeFile(outFile, "produced");
+    await fsp.writeFile(keepFile, "keep");
+    const meta = { id: "s1", cwd: workspace };
+    const writeEvent = {
+      type: "tool/call",
+      seq: 0,
+      time: 1,
+      data: { name: "write", arguments: JSON.stringify({ file_path: outFile }) },
+    };
+    const calls = [];
+    const routes = await mountHost({
+      agents: { get: () => undefined },
+      sessions: { get: () => undefined, list: () => [] },
+      sessionPersistence: {
+        capabilities: () => ({ delete: true }),
+        stat: async () => ({ header: meta, revision: "r1" }),
+        list: async () => [{ header: meta, revision: "r1" }],
+      },
+      sessionQuery: { observeSession: async () => ({ header: meta, events: [writeEvent], [Symbol.dispose]() {} }) },
+      workspaceRegistry: {
+        list: () => [{ path: workspace }],
+        deleteSession: async (id) => { calls.push(id); return [id]; },
+      },
+    });
+    const response = await callApi(routes, "delete", { sessionId: "s1", filePaths: [outFile, keepFile] });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.deepEqual(calls, ["s1"]);
+    assert.equal(await fsp.access(outFile).then(() => true).catch(() => false), false);
+    assert.equal(await fsp.access(keepFile).then(() => true).catch(() => false), true);
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previousHome;
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("official delete is used for a parent with subagent children (cascade is unconditional)", async () => {
+  const calls = [];
+  const routes = await mountHost({
+    agents: { get: () => undefined },
+    sessions: { get: () => undefined, list: () => [] },
+    sessionPersistence: {
+      capabilities: () => ({ delete: true }),
+      stat: async () => undefined,
+      list: async () => [
+        { header: { id: "parent", cwd: "/ws" }, revision: "r1" },
+        { header: { id: "child", cwd: "/ws", origin: "subagent", parentSession: "parent" }, revision: "r2" },
+      ],
+    },
+    workspaceRegistry: {
+      list: () => [],
+      deleteSession: async (id) => { calls.push(id); return ["parent", "child"]; },
+    },
+  });
+  const response = await callApi(routes, "delete", { sessionId: "parent", subagentIds: [] });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.deepEqual(calls, ["parent"], "the official API is called once; retired subagentIds is ignored");
+  assert.deepEqual(response.body.value.deletedIds, ["parent", "child"]);
+  const listed = await callApi(routes, "deleted-ids", {});
+  assert.ok(listed.body.value.ids.includes("child"), "cascade-deleted children are recorded for the client");
+});
+
+
+test("official delete failures map to plugin HTTP errors", async () => {
+  const routes = await mountHost({
+    agents: { get: () => undefined },
+    sessions: { get: () => undefined, list: () => [] },
+    sessionPersistence: {
+      capabilities: () => ({ delete: true }),
+      list: async () => [{ header: { id: "s1", cwd: "/ws" }, revision: "r1" }],
+    },
+    workspaceRegistry: {
+      list: () => [],
+      deleteSession: async () => { const error = new Error("origin"); error.name = "WorkspaceSessionDeleteOriginError"; throw error; },
+    },
+  });
+  const response = await callApi(routes, "delete", { sessionId: "s1" });
+  assert.equal(response.status, 403, JSON.stringify(response.body));
+  assert.equal(response.body.error.code, "invalid-subagent");
 });
