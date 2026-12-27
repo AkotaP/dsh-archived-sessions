@@ -10,12 +10,12 @@
 
 - **双标签**：所有对话 / 归档会话
 - **视图**：默认按工作区（无归属会话归入「未分组」），可切换单列表；**点工作区标题即可折叠 / 展开该组**（标题前有三角指示），「所有对话」和「归档会话」两个标签页都支持
-- **工作区横幅全选**：每个工作区标题内有一个「☐ 全选」复选框开关，点一下选中该组全部会话，再点一下取消；折叠组里的会话也算，其他工作区不受影响
+- **工作区横幅全选**：每个工作区标题内有一个「☐ 全选」复选框开关，点一下选中该组全部可选会话，再点一下取消；折叠组里的会话也算，其他工作区不受影响（跳过当前会话与子代理行）
 - **搜索框**：按标题或 ID 实时过滤
-- **行操作**：勾选 / 全选 / 展开详情 / 展开子代理（箭头）
+- **行操作**：勾选 / 全选 / 展开详情 / 展开子代理（箭头）；**子代理行没有勾选框**，不参与全选、拖选与批量操作
 - **滑动批量勾选（按住左键拖选）**：在某一行**按住左键**不放，那一行的状态决定方向——原本没勾就进入「连续加选」，原本已勾就进入「连续取消」。选中范围是「起点行 ↔ 指针当前行」之间的连续区间：从起点滑到哪就选到哪，**鼠标滑得快、跳过中间行也会自动补齐**；**不松手往回拖时区间跟着缩小，刚经过的行（包括最后一项）立即恢复原状**，再往前拉又重新选中。**松开左键**结束（在窗口外松开或切走页面也会结束）。从复选框上也能直接起拖；单独点复选框仍是逐行切换
 
-- 当前打开的会话带「当前」徽标：批量勾选里不可选；但用**单个删除入口**删掉它时，界面会自动切到该工作区的「新会话」（复用空白会话，已输入的未发送内容会保留）
+- 当前打开的会话带「当前」徽标：批量勾选里不可选；但用**单个删除入口**删掉它时，界面会自动切到该工作区的「新会话」（复用空白会话，已输入的未发送内容会保留）。**子代理行**同样不在批量勾选范围内，它必须随父会话一起删除，只保留嵌套展示与展开详情
 
 ### 详情面板（点行右侧箭头展开）
 
@@ -87,11 +87,11 @@
 
 - **Two tabs**: All conversations / Archived
 - **View**: by workspace by default (unassigned sessions fall into "Ungrouped"); switchable to a flat list — **click a workspace heading to collapse / expand that group** (with a disclosure triangle), on both the All conversations and Archived tabs
-- **Workspace banner select-all**: each workspace heading has one "☐ Select all" checkbox toggle: click to select the whole group, click again to clear it; collapsed members count and other workspaces are untouched
+- **Workspace banner select-all**: each workspace heading has one "☐ Select all" checkbox toggle: click to select the whole group, click again to clear it; collapsed members count and other workspaces are untouched (the current session and subagent rows are skipped)
 - **Search box**: filter by title or id in real time
-- **Row actions**: checkbox / select-all / expand details / expand subagents (arrow)
+- **Row actions**: checkbox / select-all / expand details / expand subagents (arrow); **subagent rows have no checkbox** and stay out of select-all, drag selection and batch actions
 - **Press-and-drag multi-select**: **hold the left button** on a row — its current state picks the direction (unchecked = "keep adding", checked = "keep removing"). The selection is the continuous span between the origin row and the pointer: sliding extends it, **rows skipped by a fast pointer are filled in**, and **dragging back while still holding shrinks the span — the rows you pass (including the last one) revert immediately**; dragging forward again re-selects them. Releasing the button ends the gesture (as does releasing outside the window or switching away from the page). Dragging can start on a checkbox; clicking a single checkbox still toggles one row
-- The currently open session shows a "Current" badge and stays out of batch selection, but a **single** delete entry (header / row button / "…" menu) can delete it: the view then switches to that Workspace's New Session, reusing its blank session so unsent input is kept
+- The currently open session shows a "Current" badge and stays out of batch selection, but a **single** delete entry (header / row button / "…" menu) can delete it: the view then switches to that Workspace's New Session, reusing its blank session so unsent input is kept. **Subagent rows** are also never batch-selectable: they must disappear with their parent and remain available only for nested display and details
 
 ### Detail panel (click the chevron on a row)
 

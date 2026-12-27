@@ -20,10 +20,10 @@
 
 - **双标签页**：**所有对话**（未归档）与**归档会话**
 - **视图切换**：**单列表**或**按工作区分组**（无工作区归属的会话兜底归入「未分组」）；分组视图里**点工作区标题即可折叠/展开**该组（标题前有三角指示、带 aria-expanded），「所有对话」与「归档会话」两个标签页都支持
-- **工作区横幅全选**：分组视图里每个工作区标题内有一个「☐ 全选」复选框开关，一次全选/取消该组全部会话（折叠组也算）；计数固定宽度，不会影响开关对齐
+- **工作区横幅全选**：分组视图里每个工作区标题内有一个「☐ 全选」复选框开关，一次全选/取消该组全部可选会话（折叠组也算；跳过当前会话与子代理行）；计数固定宽度，不会影响开关对齐
 - 按标题 + 相对时间浏览对话，最近的排在最前
 - **搜索框**：按标题或 ID 实时过滤会话列表（「所有对话」与「归档会话」两个列表页都可用）
-- 勾选 / **按住左键在会话行上滑动批量勾选**（按下那一行的状态决定方向：没勾＝连续加选，已勾＝连续取消；选中区间随指针伸缩，快滑跳过的行自动补齐，**往回拖时刚经过的行立即恢复原状**，再往前拉重新选中）/ 全选 / 批量**归档**（记录保留）/ 批量**删除**（永久删除，带确认弹窗）
+- 勾选 / **按住左键在会话行上滑动批量勾选**（当前会话与子代理行不参与）（按下那一行的状态决定方向：没勾＝连续加选，已勾＝连续取消；选中区间随指针伸缩，快滑跳过的行自动补齐，**往回拖时刚经过的行立即恢复原状**，再往前拉重新选中）/ 全选 / 批量**归档**（记录保留）/ 批量**删除**（永久删除，带确认弹窗）
 - **三处「删除会话」入口**：侧边栏行菜单（⋮）带插件注入点，因此删除入口有三处——**打开的会话标题栏**（🗑 垃圾桶图标）、**侧边栏会话行「…」右边的悬停按钮**、**侧边栏会话行「…」菜单里的「删除会话」项**；三处共用同一个确认弹窗：删除父会话会一并删除其下子对话（子代理 / 旁支），不再提供保留子对话的选项；可勾选删除**下载·产出文件 / 整个文件夹**（默认不勾选）。后两处与标题栏是否显示可在「会话管理 → 设置」里分别开关（默认只开「…」右边的悬停按钮）
 - **删除确认弹窗的产出文件选项**：**下载/产出文件**带可删数量徽标，默认不勾选。某项没有可删内容时整行置灰、复选框禁用（悬停说明「没有可删除的内容」）。开启「会话管理 → 设置 → 删除确认弹窗 → 记住上次的选项」后，每次打开弹窗沿用上次对产出文件的勾选；选项右侧的展开按钮可点三角或它右边的空白区域展开/收起文件详情
 - 归档页支持**移出归档**（回到所有对话）
@@ -32,7 +32,7 @@
 - **文件 / 文件夹右键菜单**：详情面板与删除确认弹窗里的文件、文件夹行支持右键「打开所在目录」「复制完整路径」；「打开所在目录」对文件会打开其所在目录并选中该文件
 - **路径显示**：勾选「显示路径」后，文件夹行显示完整绝对路径（中间省略、单行不折行，数量 `（N）` 固定在最右），文件行显示相对会话 cwd / 工作区根的相对路径（根外文件退回文件名）；完整绝对路径保留在悬停提示与右键菜单中
 - **文件树交互**：点击文件夹行切换展开/收起（复选框仍单独负责勾选）；文件/文件夹行支持按住左键滑动多选（锚点区间可回拖撤销、快滑补齐，从复选框也能起拖）
-- **子代理会话**嵌套显示在父会话下方（逐级缩进 + 左侧引导线 + 「子代理」徽标；父行永远与同级对齐，展开按钮不会把自己顶成「子对话」）；父会话被归档/过滤/删除而缺失时自动浮出为顶层行，并说明原因
+- **子代理会话**嵌套显示在父会话下方（逐级缩进 + 左侧引导线 + 「子代理」徽标；父行永远与同级对齐，展开按钮不会把自己顶成「子对话」）；父会话被归档/过滤/删除而缺失时自动浮出为顶层行，并说明原因。子代理必须随父会话一起消失，因此**主面板里不提供勾选框**，也不参与全选、分组全选、拖选与批量归档/删除；仍可展开查看详情，删除父会话时由宿主级联删除
 - **删除父会话会级联子对话**：子代理与 `side` 旁支随父会话一并删除（DSH 0.4.0-alpha.2+ 官方接口保留普通 fork 与 rewind 子会话；旧宿主 legacy 回退删除插件收集到的全部后代）。下载/产出文件默认保留，除非显式勾选
 - 当前打开的会话显示「当前会话」徽标，且**不可删除**
 
@@ -146,10 +146,10 @@ A DSH web plugin: a **Session Manager** in Settings — manage every conversatio
 
 - **Two tabs**: **All conversations** (non-archived) and **Archived**
 - **View modes**: **flat list** or **grouped by workspace** (sessions without a workspace fall back to "Ungrouped"); in the grouped view **clicking a workspace heading collapses/expands that group** (a disclosure triangle plus aria-expanded), and both the All conversations and Archived tabs support it
-- **Workspace banner select-all**: each workspace heading carries a "☐ Select all" checkbox toggle that selects/clears the whole group (collapsed members included); the count column has a fixed width so the toggle never shifts
+- **Workspace banner select-all**: each workspace heading carries a "☐ Select all" checkbox toggle that selects/clears the whole group (collapsed members included; the current session and subagent rows are skipped); the count column has a fixed width so the toggle never shifts
 - Browse conversations by title + relative time, newest first
 - **Search box**: filter the session list by title or id in real time (available on both list tabs)
-- Checkbox / **press-and-drag multi-select** (holding the left button on a row picks the direction — "add" when that row was unchecked, "remove" when it was checked — the selection is an anchor range that grows and shrinks with the pointer, rows skipped by fast movement are filled in, and **dragging back immediately restores the rows you pass**; dragging forward again re-selects them) / select-all / batch **archive** (records kept) / batch **delete** (permanent, with a confirmation modal)
+- Checkbox / **press-and-drag multi-select** (the current session and subagent rows stay out) (holding the left button on a row picks the direction — "add" when that row was unchecked, "remove" when it was checked — the selection is an anchor range that grows and shrinks with the pointer, rows skipped by fast movement are filled in, and **dragging back immediately restores the rows you pass**; dragging forward again re-selects them) / select-all / batch **archive** (records kept) / batch **delete** (permanent, with a confirmation modal)
 - **Three "Delete session" entry points**: the sidebar row menu (⋮) accepts plugin items, so there are now three — the **opened session's title bar** (🗑 trash icon), the **hover button right of a sidebar row's "…" trigger**, and a **"Delete session" row inside that "…" menu**; all three share one fine-grained confirmation dialog that lets you optionally delete this session's **sub-conversations / downloaded·produced files / whole folders**, with sub-conversations checked by default (to avoid orphans) and produced files unchecked; both can be changed in the dialog. The latter two, and the title-bar button, can each be switched off under Session manager → Settings (only the "…"-right hover button starts on)
 - **The two delete-dialog options** — sub-conversations (subagents) and downloaded/produced files — each carry a count badge; **sub-conversations are checked by default when the "remember" switch is off**. Red now marks risk only: **sub-conversations exist but are unchecked**, with a hint that they will remain as orphan subagent sessions. Checking no longer turns red (the subagent checkbox uses the accent colour, the file checkbox keeps its original red). An option with nothing to delete is greyed out and disabled but still shows the last choice (hover explains "nothing to delete"). With Settings → Delete confirmation dialog → "Remember the last choice" on, every dialog reuses your last selections. The expand control to the right of each option accepts clicks on the triangle or the blank space to its right
 - **Unarchive** from the Archived tab (move back to All conversations)
@@ -158,7 +158,7 @@ A DSH web plugin: a **Session Manager** in Settings — manage every conversatio
 - **File / folder context menu**: file and folder rows in the detail panel and delete confirmation dialogs offer "Open containing folder" and "Copy full path"; opening a file's location opens its parent folder and selects the file
 - **Path display**: with "Show paths" enabled, folder rows show the full absolute path with a middle ellipsis (single line, no wrapping, count `(N)` fixed at the far right) while file rows show paths relative to the session cwd / workspace root (files outside the root fall back to the file name); the complete absolute path remains on hover and in the context menu
 - **File tree interactions**: clicking a folder row expands/collapses it (its checkbox still independently toggles selection); file and folder rows support press-and-drag multi-select with a reversible anchor range (dragging back undoes, fast skips are filled in, and dragging can start on a checkbox)
-- **Subagent sessions** are shown nested under their parent conversation (per-level indent, a guide line and a "subagent" badge; a parent row always aligns with its own level and the disclosure control never pushes it into looking like a child); when the parent is archived, filtered out or deleted they surface as top-level rows with the reason on hover
+- **Subagent sessions** are shown nested under their parent conversation (per-level indent, a guide line and a "subagent" badge; a parent row always aligns with its own level and the disclosure control never pushes it into looking like a child); when the parent is archived, filtered out or deleted they surface as top-level rows with the reason on hover. Subagents must disappear with their parent, so in the manager list they **render no checkbox** and stay out of select-all, group select-all, drag selection and batch archive/delete; they still expand for details, and deleting the parent cascades to them
 - **Deleting a parent session cascades to its sub-conversations**: subagents and side conversations are removed with the parent (DSH 0.4.0-alpha.2+ official deletion keeps ordinary forks and rewind children; the legacy fallback on older hosts removes the whole collected subtree). Downloaded/produced files are kept unless explicitly selected
 - The currently open session shows a **Current** badge and **cannot be deleted**
 

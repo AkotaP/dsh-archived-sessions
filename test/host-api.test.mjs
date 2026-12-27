@@ -316,6 +316,59 @@ test("delete delegates to official workspaceRegistry.deleteSession when the dele
   assert.ok(listed.body.value.ids.includes("s1"));
 });
 
+
+test("official delete never touches the legacy private workspace state", async () => {
+  let reads = 0;
+  let writes = 0;
+  const routes = await mountHost({
+    agents: { get: () => undefined },
+    sessions: { get: () => undefined, list: () => [] },
+    sessionPersistence: {
+      capabilities: () => ({ delete: true }),
+      list: async () => [{ header: header("s1"), revision: "r1" }],
+    },
+    workspaceRegistry: {
+      list: () => [],
+      deleteSession: async (id) => [id],
+      requireState: () => { reads += 1; throw new Error("official delete must not read private state"); },
+      setState: async () => { writes += 1; throw new Error("official delete must not write private state"); },
+    },
+  });
+  const response = await callApi(routes, "delete", { sessionId: "s1" });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.equal(reads, 0, "official deleteSession already prunes archive/pin ids");
+  assert.equal(writes, 0);
+});
+
+test("legacy delete still prunes dangling archive and pin ids for old hosts", async () => {
+  let stats = 0;
+  let writes = 0;
+  let state = { workspaceIds: [], archivedSessionIds: ["s1", "keep"], pinnedSessionIds: ["s1"] };
+  const routes = await mountHost({
+    agents: { get: () => undefined },
+    sessions: { get: () => undefined, list: () => [] },
+    sessionPersistence: {
+      hasPendingSession: (id) => id === "s1",
+      stat: async (id) => {
+        if (id !== "s1") return undefined;
+        stats += 1;
+        return stats <= 2 ? { header: header("s1"), revision: "memory:1" } : undefined;
+      },
+      list: async () => [{ header: header("s1"), revision: "memory:1" }, { header: header("keep"), revision: "r-keep" }],
+    },
+    workspaceRegistry: {
+      list: () => [],
+      requireState: () => state,
+      setState: async (next) => { writes += 1; state = next; },
+    },
+  });
+  const response = await callApi(routes, "delete", { sessionId: "s1" });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.equal(writes, 1, "the legacy path still performs its serialized prune");
+  assert.deepEqual(state.archivedSessionIds, ["keep"]);
+  assert.deepEqual(state.pinnedSessionIds, []);
+});
+
 test("official delete removes validated produced files only after deletion succeeds", async () => {
   const fsp = await import("node:fs/promises");
   const os = await import("node:os");

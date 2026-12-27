@@ -108,6 +108,15 @@ test("the settings page renders the entry switches, the option-memory switch and
   assert.ok(!hasClass(managerButton, "aRchv_dangerButton"), "the toolbar button keeps its neutral style");
 });
 
+test("the settings copy only mentions the produced-file option", () => {
+  const source = readRepo("lib/client.js");
+  assert.ok(source.includes("每次打开删除确认弹窗都会沿用上次对「删除产出文件」的勾选"), "zh hint names only produced files");
+  assert.equal(source.includes("「删除子对话」「删除产出文件」"), false, "the removed sub-conversation option is not advertised in settings");
+  assert.equal(source.includes("sub-conversation / produced-file choices"), false, "en hint has no stale sub-conversation wording");
+  assert.ok(source.includes("reuses your last produced-file choice"), "en hint names produced files only");
+  assert.equal(source.includes("两项选项会显示可删除数量"), false, "the section hint no longer says both options");
+});
+
 test("fresh install: only the sidebar row button is on", () => {
   const { component } = mount({ deleteInHeader: false, deleteInSidebar: true, deleteInMenu: false });
   assert.equal(renderComponent(createInstance(), component("conversation.session.header.actions"), { sessionId: "s1", t: T, useSessions }), null);
@@ -853,16 +862,55 @@ test("a batch delete submits one request per root target without sub-conversatio
   assert.equal(textOf(afterDelete).includes("Solo"), false);
 });
 
-test("a selected child is folded into its parent's cascade", async () => {
+test("subagent rows stay visible but are not selectable in the manager list", async () => {
   const fixture = batchDeleteFixture();
-  // Expand the parent so the sub-conversation row becomes selectable too.
+  // Expand the parent so the nested subagent row renders.
   findElement(fixture.render(), (el) => el.props["aria-label"] === "subagentExpand").props.onClick({ stopPropagation() {} });
+  let elements = fixture.render();
+  const rowOf = (title) => findElement(elements, (el) => hasClass(el, "aRchv_row") && textOf([el]).includes(title));
+  const child = rowOf("Kid");
+  assert.ok(child, "the nested subagent row is still shown");
+  assert.equal(findElement(collect(child), (el) => hasClass(el, "aRchv_checkbox")), undefined, "a subagent row renders no checkbox");
+  assert.equal(child.props.tabIndex, -1, "a subagent row is not keyboard-selectable");
+  assert.equal(child.props.onMouseDown, undefined, "a subagent row cannot start drag or click selection");
+  assert.equal(hasClass(child, "aRchv_rowStatic"), true);
+  assert.ok(findElement(collect(rowOf("Parent")), (el) => hasClass(el, "aRchv_checkbox")), "the parent keeps its checkbox");
   fixture.selectAll();
+  elements = fixture.render();
+  assert.ok(hasClass(rowOf("Parent"), "aRchv_rowSelected"), "select-all selects the parent");
+  assert.ok(hasClass(rowOf("Solo"), "aRchv_rowSelected"), "select-all selects other non-subagent rows");
+  assert.equal(hasClass(rowOf("Kid"), "aRchv_rowSelected"), false, "select-all skips subagent rows");
   fixture.openBatch();
   await new Promise((resolve) => setTimeout(resolve, 60));
   fixture.confirm();
   await new Promise((resolve) => setTimeout(resolve, 260));
-  assert.deepEqual(fixture.deletes(), [{ sessionId: "s1", filePaths: [] }, { sessionId: "s2", filePaths: [] }], "the child rides the parent's unconditional cascade, never its own root request");
+  assert.deepEqual(fixture.deletes(), [{ sessionId: "s1", filePaths: [] }, { sessionId: "s2", filePaths: [] }], "each selectable root is submitted once; the subagent rides its parent cascade");
+});
+
+test("workspace group select skips subagent rows", () => {
+  const { component } = mount();
+  const byId = {
+    p1: { title: "Parent", updatedAt: 3 },
+    k1: { title: "Kid", origin: "subagent", parentId: "p1", updatedAt: 2 },
+    s1: { title: "Solo", updatedAt: 1 },
+  };
+  const props = {
+    useSessions: (selector) => selector({ byId, phase: "ready" }),
+    useWorkspaces: (selector) => selector({ items: [{ workspaceId: "w1", title: "W1", path: "E:/w1", sessionIds: ["p1", "k1", "s1"] }], archivedSessionIds: [], state: "ready" }),
+    refresh: () => {}, t: T,
+  };
+  const instance = createInstance();
+  const render = () => renderSlotFor(component("settings.section"), props, instance);
+  const rowOf = (elements, title) => findElement(elements, (el) => hasClass(el, "aRchv_row") && textOf([el]).includes(title));
+  let elements = render();
+  findElement(elements, (el) => el.props["aria-label"] === "subagentExpand").props.onClick({ stopPropagation() {} });
+  elements = render();
+  const banner = findElement(elements, (el) => el.type === "button" && hasClass(el, "aRchv_groupHeader") && textOf([el]).includes("W1"));
+  findElement(collect(banner), (el) => el.props?.["aria-label"] === "group.selectAll").props.onClick({ stopPropagation() {} });
+  elements = render();
+  assert.ok(hasClass(rowOf(elements, "Parent"), "aRchv_rowSelected"), "the group toggle selects the parent");
+  assert.ok(hasClass(rowOf(elements, "Solo"), "aRchv_rowSelected"), "the group toggle selects other non-subagent rows");
+  assert.equal(hasClass(rowOf(elements, "Kid"), "aRchv_rowSelected"), false, "the group toggle skips subagent rows");
 });
 
 /** A client context whose main view shows the given Session in the given Workspace. */

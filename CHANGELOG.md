@@ -3,7 +3,10 @@
 ## Unreleased
 
 ### 兼容性
+- 同步设置页文案：删除确认弹窗的「记住上次的选项」及分区说明只提产出文件，不再提已移除的子对话选项。
+- 会话管理主面板的「子代理」行不可单独勾选：不渲染勾选框，不参与全选、分组全选、拖选与批量归档/删除；保留嵌套展示与展开详情，删除父会话仍由宿主级联删除子代理。
 - 适配 DSH 0.4.0-alpha.1 的工作区环境（存储域版本 3）：工作区目录改由 `defaultEnvironmentId` 对应的默认环境读取（环境内所有目录资源都作为删除围栏根），不再依赖已被移除的 `Workspace.path`；在旧宿主上仍回退到 `Workspace.path`。会话归档/取消归档与记录清理路径不变。
+- 官方 `workspaceRegistry.deleteSession` 路径不再接触 legacy 的 `requireState`/`setState` 清理（官方删除已自行清理归档与置顶引用）；仅缺少官方删除接口的旧宿主保留原 legacy 清理，兼容路径不变。
 - 适配 DSH 0.4.0-alpha.2 的官方永久删除契约：`workspaceRegistry.deleteSession` 成为主路径，删除父会话总是连同全部 `subagent`/`side` 后代一起删除（官方不删普通 fork 与 rewind）；移除删除弹窗的“删除其下子对话（子代理）”可选项与 `subagentIds` 载荷。保留“下载/产出文件”勾选（白名单校验后于官方删除成功后清理）；缺少官方接口的旧宿主（0.3.0-rc.5 等）继续走 legacy 回退，并默认删除全部后代。删除接口返回 `deletedIds` 供客户端隐藏残留行；新增 `workspace/session-stop` 监听以清理详情缓存。
 
 ## 0.4.0（2026-12-18）
