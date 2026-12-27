@@ -103,7 +103,7 @@ agent 会下载项目、放入 profile 的 `node_modules` 并注册到 `dsh.prof
 - **归档 / 恢复**：基于官方 `archiveSession` 相同的 `registry` 状态原语实现
 - **删除会级联子对话**：删除父会话时子代理与旁支一起删除（官方接口保留 fork/rewind；旧宿主 legacy 回退删除全部后代）；运行中的会话仍拒绝删除（409）；下载/产出文件默认保留，除非显式勾选
 - **API 仅信任本机请求**（127.0.0.1 / localhost / ::1）；仅使用官方公开 API（`workspaceRegistry`、`sessionPersistence`、`sessionQuery`）
-- **核心版本**：需要 **DSH 0.3.0-rc.1 及以上**（0.4.0-alpha.2 起删除主路径为官方 `workspaceRegistry.deleteSession`；缺少该接口的旧宿主保留 legacy 删除回退。已在 0.3.0-rc.4 运行版上核对）
+- **核心版本**：需要 **DSH 0.3.0-rc.1 及以上**（0.4.0-alpha.2 起删除主路径为官方 `workspaceRegistry.deleteSession`；缺少该接口的旧宿主保留 legacy 删除回退。已在 0.4.0-rc.1 运行版上加载核对）
 
 ### 开发与测试
 
@@ -138,7 +138,7 @@ A DSH web plugin: a **Session Manager** in Settings — manage every conversatio
 
 > **Fork notice**: this repository is a **fork** of [Zephyr-vibe/dsh-archived-sessions](https://github.com/Zephyr-vibe/dsh-archived-sessions), further developed and maintained by **AkotaP** (original work by Zephyr-vibe) — **this fork lives at [AkotaP/dsh-archived-sessions](https://github.com/AkotaP/dsh-archived-sessions)**, which is the canonical source for installing it and filing issues; versioning diverges from upstream at **0.2.0** (upstream last shipped 0.1.5). The upstream MIT license and copyright notice are kept verbatim in [LICENSE](LICENSE); every change made by this fork is listed in [CHANGELOG.md](CHANGELOG.md).
 >
-> Main differences from upstream: compatible with **DSH 0.3.0-rc.1+** (legacy fallbacks removed; verified on the **0.3.0-rc.4** runtime) · three delete entry points (title bar / right of the sidebar "…" / inside the "…" menu) with **independent switches** backed by the official settings document · collapsible workspace grouping + **workspace-banner select-all** · deletion validation and orphan-reference pruning · delete-dialog **default-checked sub-conversations / new red-warning semantics / greyed last-choice display** · bulk detail reads and aligned detail cards · an offline test suite (49 tests).
+> Main differences from upstream: compatible with **DSH 0.3.0-rc.1+** (official `deleteSession` on 0.4.0-alpha.2+, legacy fallback kept; loaded on the **0.4.0-rc.1** runtime) · three delete entry points (title bar / right of the sidebar "…" / inside the "…" menu) with **independent switches** backed by the official settings document · collapsible workspace grouping + **workspace-banner select-all** · deletion validation and orphan-reference pruning · delete-dialog **default-checked sub-conversations / new red-warning semantics / greyed last-choice display** · bulk detail reads and aligned detail cards · an offline test suite (49 tests).
 
 [中文](#中文)
 

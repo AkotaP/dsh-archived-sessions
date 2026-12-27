@@ -13,7 +13,7 @@
 - **host 端**：`lib/index.js`（Node ESM；把 `/archived/api/*` 挂在官方 webServer 上：details / details-batch / delete / delete-file / deleted-ids / open-folder / archive / unarchive）
 - **client 端**：`lib/client.js`（浏览器 bundle，形如 `window.__ModuleLoader__.load({ id, factory })`；设置页 UI + 三个删除入口）
 - **清单**：`package.json` 的 `dsh.bundle.patch`（`cordis.patch.yml` 里 insert 一个 id 为 `dsh-archived-sessions` 的条目）+ `dsh.client.inject`（客户端半边用到的包）
-- **当前版本**：0.4.0；兼容基线 **DSH 0.3.0-rc.1+**（在 0.3.0-rc.4 运行版上核对；旧版本读取/归档/删除兼容回退已移除）
+- **当前版本**：0.5.0；兼容基线 **DSH 0.3.0-rc.1+**（0.4.0-alpha.2 起删除走官方 `workspaceRegistry.deleteSession`，旧宿主保留 legacy 回退；已在 0.4.0-rc.1 运行版上加载核对）
 
 ## 2. 代码位置与安装方式
 
@@ -115,7 +115,7 @@ pnpm test        # 等价于仓库根跑 node --test（自动发现 test/**/*.te
 
 ## 9. 发版流程
 
-1. 改 `package.json` 的 `version`（当前已是 **0.4.0**；上游最后发布的是 0.1.5，本 fork **自 0.2.0 起独立编号**）。
+1. 改 `package.json` 的 `version`（当前已是 **0.5.0**；上游最后发布的是 0.1.5，本 fork **自 0.2.0 起独立编号**）。
 2. 在 **CHANGELOG.md** 里补条目（中英双语，写清**为什么**，不只写改了什么）；README 已不再内嵌 changelog。
 3. `pnpm install`（改过依赖时）→ 确认 `pnpm-lock.yaml` 同步。
 4. `files` 白名单已含 `lib / cordis.patch.yml / README.md / CHANGELOG.md / docs / LICENSE / package.json / icon.svg`。
@@ -156,7 +156,7 @@ pnpm test        # 等价于仓库根跑 node --test（自动发现 test/**/*.te
 |---|---|---|
 | `README.md` | 门面：Fork 声明 + 功能 + 截图 + 安装 + 兼容性（中英双语） | changelog 已拆到 `CHANGELOG.md`，README 只留链接；Fork 声明里必须同时给出**上游**与本 **fork** 两个地址，安装命令一律指向 fork `AkotaP/dsh-archived-sessions` |
 | `CHANGELOG.md` | 版本变更记录（0.3.0 起中英双语，旧版本已迁入） | 每次发版补条目，写清**为什么**；不要再塞回 README |
-| `USAGE.md` | 纯使用手册（中英双语），标题带版本号 `（v0.4.0）` | 加功能就同步改标题版本号与对应小节；「按住左键滑动批量勾选」、三个删除入口与设置页开关都写在这里 |
+| `USAGE.md` | 纯使用手册（中英双语），标题带版本号 `（v0.5.0）` | 加功能就同步改标题版本号与对应小节；「按住左键滑动批量勾选」、三个删除入口与设置页开关都写在这里 |
 | `HANDOFF.md` | 维护/交接手册（本文件） | 槽位、配置通道、依赖、坑清单有变化时必须同步 |
 
 **截图清单**（`docs/` 下的文件必须全部被 README 引用，少一张就是死链；README 里按**使用顺序**排列，序号与此表一致）：
@@ -189,5 +189,5 @@ pnpm test        # 等价于仓库根跑 node --test（自动发现 test/**/*.te
 - **Styles**: re-inject the plugin's `<style>` on every load, and double the class name when competing with shipped rules of equal specificity.
 - **Testing**: keep the offline stub-module harness green (slot contract, delete flow, grouping, dialog wording, config channel, running-session 409).
 - **Docs**: `README.md` (bilingual: fork notice + features + screenshots + install + compatibility), `CHANGELOG.md` (version history, bilingual from 0.3.0) and `USAGE.md` (bilingual usage manual, version in the title) must be updated together with the code; every file under `docs/` has to stay referenced by README — overwrite screenshots with the same file name instead of leaving an old `.jpg` behind.
-- **Version**: 0.4.0, minimum core DSH 0.3.0-rc.1 (legacy fallbacks removed). Tests: offline `node --test` suites (all passing).
+- **Version**: 0.5.0, minimum core DSH 0.3.0-rc.1 (official `deleteSession` on DSH 0.4.0-alpha.2+, legacy fallback kept). Tests: offline `node --test` suites (all passing).
 - **Roadmap**: (B) done — harness lives in `test/` with `pnpm test`; (C) port to TypeScript + tsdown like the rest of the ecosystem.

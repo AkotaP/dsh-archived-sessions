@@ -1,6 +1,8 @@
 # 更新日志 / Changelog
 
-## Unreleased
+## 0.5.0（2026-12-27）
+
+> 适配 DSH 0.4 的工作区环境与官方永久删除契约；主面板、删除弹窗与设置文案统一按「子代理随父会话级联」处理。
 
 ### 兼容性
 - 同步设置页文案：删除确认弹窗的「记住上次的选项」及分区说明只提产出文件，不再提已移除的子对话选项。
@@ -190,6 +192,16 @@
 
 ### Tests
 - Offline contract suites all pass (`node --test` reports 64): new coverage for middle-ellipsis / relative paths / context menus, `open-path` validation, folder-row click expansion and reversible anchor-range drag selection (file lists + session manager list), icon manifest declarations, detail-toggle hit area, and produced-file deletion plus workspace-root protection under 8.3 short paths.
+
+## 0.5.0 (2026-12-27)
+
+> Adapts to the DSH 0.4 workspace environment and official permanent-deletion contract; subagents now follow their parent everywhere.
+
+### Compatibility
+- Workspace directories are read from the default environment (`defaultEnvironmentId` / `environments`), keeping the `Workspace.path` fallback for older hosts.
+- Official `workspaceRegistry.deleteSession` is the primary permanent-deletion path (root plus `subagent`/`side` descendants; ordinary forks and rewind children stay). Official hosts no longer touch legacy private `requireState`/`setState` cleanup; older hosts keep the legacy fallback.
+- The delete dialog no longer offers a sub-conversation option, and the session manager no longer renders checkboxes for subagent rows; subagents are excluded from select-all, group select-all, drag selection and batch archive/delete while staying nested and expandable. Settings copy now mentions only the produced-file option.
+- Listens to `workspace/session-stop` to drop derived detail caches and returns `deletedIds` so the client can hide residual rows.
 
 ---
 # 历史版本（中文）
