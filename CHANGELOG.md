@@ -1,5 +1,15 @@
 # 更新日志 / Changelog
 
+## 0.5.1（2026-12-28）
+
+> 修复官方删除路径下提示「会话仍被占用」导致无法删除的问题：本进程里空闲但仍 live 的会话一直持有写句柄，过去只能重启 DSH 后才能删。
+
+### 修复
+- **修复：删除归档/空闲会话一直提示「会话仍被占用」，只能重启后删除**——DSH 0.4 的官方 `workspaceRegistry.deleteSession` 通过 `workspace/session-stop` 只取消运行中的 turn，不会释放「空闲但仍在内存中」的会话（Web 会话控制器在 resume 时没有保留 `AgentHandle.dispose`）；这类会话一直持有 persistence 写句柄，官方 `reserveDeletion` 持续抛 `SessionAlreadyOwnedError`，插件此前统一映射为 409 `session-busy`。现在插件在官方删除首次抛 `SessionAlreadyOwnedError` 时，先 flush 并把删除集中本进程仍 live 的会话从 sessions store 摘除（触发 `session/disposed` 让持久化层关闭写句柄），再以退避间隔重试官方删除（约 1.6 秒内共 6 次）；若本进程没有 live 会话可释放（例如另一个 DSH 进程持锁），保持原来的 409 行为、不重试。
+
+### 测试
+- `node --test` 报告 **74** 条全部通过；新增两条回归测试：释放本进程空闲 live 会话后重试成功、无可释放会话时仍返回 409 且不重试。
+
 ## 0.5.0（2026-12-27）
 
 > 适配 DSH 0.4 的工作区环境与官方永久删除契约；主面板、删除弹窗与设置文案统一按「子代理随父会话级联」处理。
@@ -202,6 +212,16 @@
 - Official `workspaceRegistry.deleteSession` is the primary permanent-deletion path (root plus `subagent`/`side` descendants; ordinary forks and rewind children stay). Official hosts no longer touch legacy private `requireState`/`setState` cleanup; older hosts keep the legacy fallback.
 - The delete dialog no longer offers a sub-conversation option, and the session manager no longer renders checkboxes for subagent rows; subagents are excluded from select-all, group select-all, drag selection and batch archive/delete while staying nested and expandable. Settings copy now mentions only the produced-file option.
 - Listens to `workspace/session-stop` to drop derived detail caches and returns `deletedIds` so the client can hide residual rows.
+
+## 0.5.1 (2026-12-28)
+
+> Fixes "session is still busy" when deleting through the official delete API: idle but live sessions in this process keep their write handle held, so previously only a restart let you delete them.
+
+### Fixes
+- **Fix: deleting an archived/idle Session always reported "session is still busy", and only a restart cleared it** — DSH 0.4's official `workspaceRegistry.deleteSession` dispatches `workspace/session-stop`, whose listeners only cancel running turns; they never release an idle Session still live in this process (the web session controller drops `AgentHandle.dispose` on resume). Such a Session holds its persistence write handle, so the official `reserveDeletion` keeps throwing `SessionAlreadyOwnedError`, which the plugin maps to 409 `session-busy`. The plugin now catches that error on the first official attempt, flushes and detaches the deletion set's local live Sessions from the sessions store (triggering `session/disposed`, which closes the persistence writer), then retries the official delete with backoff (six attempts, ~1.6 s total). When no local live Session can be released (for example another DSH process holds the lock), the original 409 response is kept with no retry.
+
+### Tests
+- `node --test` reports **74** passing tests; two new regressions cover releasing local idle live Sessions and retrying successfully, and keeping 409 without retrying when nothing local can be released.
 
 ---
 # 历史版本（中文）
