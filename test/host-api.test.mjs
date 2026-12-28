@@ -445,6 +445,65 @@ test("official delete is used for a parent with subagent children (cascade is un
 });
 
 
+test("official delete releases local idle live sessions and retries after SessionAlreadyOwnedError", async () => {
+  const live = { id: "s1" };
+  let detached = false;
+  let flushes = 0;
+  let deleteCalls = 0;
+  const routes = await mountHost({
+    agents: { get: (id) => (id === "s1" && !detached ? { status: "idle" } : undefined) },
+    sessions: {
+      get: (id) => (id === "s1" && !detached ? live : undefined),
+      list: () => (detached ? [] : [live]),
+      flush: async (session) => { assert.equal(session, live); flushes += 1; return true; },
+      liveEntryFor: (session) => { assert.equal(session, live); return { entry: true }; },
+      detachEntered: (entry) => { assert.deepEqual(entry, { entry: true }); detached = true; },
+    },
+    sessionPersistence: {
+      capabilities: () => ({ delete: true }),
+      list: async () => [{ header: header("s1"), revision: "r1" }],
+    },
+    workspaceRegistry: {
+      list: () => [],
+      deleteSession: async (id) => {
+        deleteCalls += 1;
+        if (!detached) { const error = new Error("owned"); error.name = "SessionAlreadyOwnedError"; throw error; }
+        return [id];
+      },
+    },
+  });
+  const response = await callApi(routes, "delete", { sessionId: "s1" });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.equal(detached, true, "the local live session must be detached from the store");
+  assert.equal(flushes, 1);
+  assert.equal(deleteCalls, 2, "the official delete is retried after releasing the local writer");
+});
+
+test("official delete keeps 409 session-busy when no local live session can be released", async () => {
+  let deleteCalls = 0;
+  const routes = await mountHost({
+    agents: { get: () => undefined },
+    sessions: { get: () => undefined, list: () => [] },
+    sessionPersistence: {
+      capabilities: () => ({ delete: true }),
+      list: async () => [{ header: header("s1"), revision: "r1" }],
+    },
+    workspaceRegistry: {
+      list: () => [],
+      deleteSession: async () => {
+        deleteCalls += 1;
+        const error = new Error("owned by another process");
+        error.name = "SessionAlreadyOwnedError";
+        throw error;
+      },
+    },
+  });
+  const response = await callApi(routes, "delete", { sessionId: "s1" });
+  assert.equal(response.status, 409);
+  assert.equal(response.body.error.code, "session-busy");
+  assert.equal(deleteCalls, 1, "no retry when this process holds no live session to release");
+});
+
 test("official delete failures map to plugin HTTP errors", async () => {
   const routes = await mountHost({
     agents: { get: () => undefined },
